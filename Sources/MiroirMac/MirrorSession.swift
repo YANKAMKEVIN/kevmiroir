@@ -36,6 +36,9 @@ public final class MirrorSession: ObservableObject {
 
     public init(adb: ADBClient) { self.adb = adb }
 
+    /// Délai maximal entre le lancement du module et sa première réponse.
+    nonisolated static let connectTimeout: TimeInterval = 30
+
     public static var bundledServerURL: URL? {
         Bundle.module.url(forResource: "kevmiroir-server", withExtension: "jar")
     }
@@ -87,7 +90,9 @@ public final class MirrorSession: ObservableObject {
     private nonisolated static func openSockets(port: UInt16, roles: [SocketRole]) async throws -> OpenedSockets {
         try await Task.detached(priority: .userInitiated) {
             var first: TCPStream?
-            let deadline = Date().addingTimeInterval(10)
+            // Le démarrage de la JVM Android (app_process) peut dépasser 15 s sur un appareil
+            // d'entrée de gamme ou un émulateur chargé : on laisse 30 s avant d'abandonner.
+            let deadline = Date().addingTimeInterval(Self.connectTimeout)
             while first == nil {
                 if let s = try? TCPStream(port: port), let dummy = try? s.readExactly(1), dummy == [0] {
                     first = s

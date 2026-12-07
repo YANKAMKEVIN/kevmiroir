@@ -53,7 +53,7 @@ func run() async -> Report {
         // Attente de la première image.
         while session.renderer.framesDisplayed == 0 {
             if case let .failed(msg) = session.phase { report.error = msg; return report }
-            if Date().timeIntervalSince(start) > 20 { report.error = "Aucune image après 20 s"; session.stop(); return report }
+            if Date().timeIntervalSince(start) > 60 { report.error = "Aucune image après 60 s"; session.stop(); return report }
             try await Task.sleep(nanoseconds: 50_000_000)
         }
         report.secondsToFirstFrame = Date().timeIntervalSince(start)
