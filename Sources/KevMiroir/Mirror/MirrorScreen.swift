@@ -5,7 +5,6 @@ import SwiftUI
 /// Fenêtre de jeu : vidéo plein cadre, barre flottante, superposition des touches, éditeur.
 struct MirrorScreen: View {
     @EnvironmentObject private var model: AppModel
-    @Environment(\.dismissWindow) private var dismissWindow
 
     var body: some View {
         Group {
