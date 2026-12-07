@@ -11,10 +11,13 @@ var targets: [Target] = [
 
 #if os(macOS)
 products.append(.executable(name: "KevMiroir", targets: ["KevMiroir"]))
+products.append(.executable(name: "KevMiroirSmoke", targets: ["KevMiroirSmoke"]))
 targets += [
     .target(name: "MiroirMac", dependencies: ["MiroirCore"],
             resources: [.copy("Resources/kevmiroir-server.jar"), .copy("Resources/SCRCPY-LICENSE.txt")]),
     .executableTarget(name: "KevMiroir", dependencies: ["MiroirCore", "MiroirMac"]),
+    // Parcours complet automatisé sur un vrai téléphone ou un émulateur (sans interface).
+    .executableTarget(name: "KevMiroirSmoke", dependencies: ["MiroirCore", "MiroirMac"]),
     .testTarget(name: "MiroirMacTests", dependencies: ["MiroirMac", "MiroirCore"]),
 ]
 #endif
