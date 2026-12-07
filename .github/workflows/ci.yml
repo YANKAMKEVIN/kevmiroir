@@ -1,0 +1,41 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-linux:
+    name: Cœur (Linux)
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
+    steps:
+      - uses: actions/checkout@v4
+      - run: swift build --build-tests -Xswiftc -warnings-as-errors
+      - run: swift test --parallel
+
+  macos:
+    name: App macOS (build, tests, paquet)
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Xcode le plus récent
+        run: sudo xcode-select -s "$(ls -d /Applications/Xcode*.app | sort -V | tail -1)"
+      - run: swift --version
+      - run: swift build --build-tests
+      - run: swift test --parallel
+      - run: scripts/package-app.sh
+      - run: test -x dist/KevMiroir.app/Contents/MacOS/KevMiroir
+      - run: test -f dist/KevMiroir.app/Contents/Resources/KevMiroir_MiroirMac.bundle/kevmiroir-server.jar || find dist -name 'kevmiroir-server.jar' | grep -q .
+      - run: cd dist && ditto -c -k --keepParent KevMiroir.app KevMiroir.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KevMiroir-app
+          path: dist/KevMiroir.zip

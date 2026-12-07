@@ -1,0 +1,64 @@
+import XCTest
+@testable import MiroirCore
+
+final class TouchModeTests: XCTestCase {
+    let frame = IntSize(width: 1000, height: 2000)
+    var lb: Letterbox { Letterbox(frame: frame, viewWidth: 500, viewHeight: 1000) }
+
+    func testClickDragRelease() {
+        var t = TouchModeTranslator(letterbox: lb)
+        guard case let .injectTouch(a1, id, pos, p1, _, _) = t.mouseDown(.primary, at: Vec2(x: 250, y: 500))[0] else { return XCTFail() }
+        XCTAssertEqual(a1, .down); XCTAssertEqual(id, PointerID.genericFinger); XCTAssertEqual(p1, 1)
+        XCTAssertEqual(pos.point, IntPoint(x: 500, y: 1000))
+        XCTAssertEqual(t.mouseDragged(to: Vec2(x: 260, y: 500)).count, 1)
+        XCTAssertTrue(t.mouseDragged(to: Vec2(x: 260, y: 500)).isEmpty, "pas de doublon")
+        guard case let .injectTouch(a3, _, _, p3, _, _) = t.mouseUp(.primary, at: Vec2(x: 600, y: 500))[0] else { return XCTFail() }
+        XCTAssertEqual(a3, .up); XCTAssertEqual(p3, 0)
+        XCTAssertTrue(t.mouseUp(.primary, at: Vec2(x: 1, y: 1)).isEmpty)
+        XCTAssertTrue(t.mouseDragged(to: Vec2(x: 1, y: 1)).isEmpty)
+    }
+
+    func testClickOutsideVideoIsIgnored() {
+        let wide = Letterbox(frame: frame, viewWidth: 2000, viewHeight: 1000)
+        var t = TouchModeTranslator(letterbox: wide)
+        XCTAssertTrue(t.mouseDown(.primary, at: Vec2(x: 10, y: 500)).isEmpty)
+        XCTAssertTrue(t.scroll(at: Vec2(x: 10, y: 500), dx: 0, dy: 1).isEmpty)
+    }
+
+    func testRightAndMiddleButtons() {
+        var t = TouchModeTranslator(letterbox: lb)
+        XCTAssertEqual(t.mouseDown(.secondary, at: .zero), [.backOrScreenOn(action: .down)])
+        XCTAssertEqual(t.mouseUp(.secondary, at: .zero), [.backOrScreenOn(action: .up)])
+        XCTAssertEqual(t.mouseDown(.middle, at: .zero), [.injectKeycode(action: .down, keycode: .home)])
+        XCTAssertEqual(t.mouseUp(.middle, at: .zero), [.injectKeycode(action: .up, keycode: .home)])
+    }
+
+    func testScroll() {
+        let t = TouchModeTranslator(letterbox: lb)
+        XCTAssertEqual(t.scroll(at: Vec2(x: 10, y: 10), dx: 0, dy: -1).count, 1)
+        XCTAssertTrue(t.scroll(at: Vec2(x: 10, y: 10), dx: 0, dy: 0).isEmpty)
+    }
+
+    func testCancelLiftsFinger() {
+        var t = TouchModeTranslator(letterbox: lb)
+        _ = t.mouseDown(.primary, at: Vec2(x: 10, y: 10))
+        XCTAssertEqual(t.cancel().count, 1)
+        XCTAssertTrue(t.cancel().isEmpty)
+    }
+
+    func testPrintableKeysBecomeText() {
+        XCTAssertEqual(TouchModeTranslator.key(KeyID("KeyQ"), down: true, text: "a", modifiers: []), [.injectText("a")])
+        XCTAssertEqual(TouchModeTranslator.key(KeyID("Digit2"), down: true, text: "é", modifiers: []), [.injectText("é")])
+        XCTAssertTrue(TouchModeTranslator.key(KeyID("KeyQ"), down: false, text: "a", modifiers: []).isEmpty)
+    }
+
+    func testSpecialKeysAndShortcutsBecomeKeycodes() {
+        XCTAssertEqual(TouchModeTranslator.key(KeyID("Enter"), down: true, text: "\r", modifiers: []),
+                       [.injectKeycode(action: .down, keycode: .enter)])
+        XCTAssertEqual(TouchModeTranslator.key(KeyID("Backspace"), down: false, text: "\u{7F}", modifiers: []),
+                       [.injectKeycode(action: .up, keycode: .del)])
+        XCTAssertEqual(TouchModeTranslator.key(KeyID("KeyA"), down: true, text: "a", modifiers: [.ctrlOn]),
+                       [.injectKeycode(action: .down, keycode: AndroidKeycode(rawValue: 29), metaState: [.ctrlOn])])
+        XCTAssertTrue(TouchModeTranslator.key(KeyID("MetaLeft"), down: true, text: nil, modifiers: []).isEmpty)
+    }
+}

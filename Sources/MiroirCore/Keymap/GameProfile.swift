@@ -1,0 +1,115 @@
+import Foundation
+
+/// Une commande de jeu : ce qu'une ou plusieurs touches du Mac font sur l'écran tactile.
+public enum ControlKind: Equatable, Codable, Sendable {
+    /// Appui tenu tant que la touche est enfoncée (tir, saut, compétence…).
+    case tap(key: KeyID, at: NormalizedPoint)
+    /// Joystick virtuel piloté par 4 touches (ZQSD/WASD, flèches).
+    case joystick(up: KeyID, down: KeyID, left: KeyID, right: KeyID, center: NormalizedPoint, radius: Double)
+    /// Glissement automatique (esquive, roulade…) déclenché par une touche.
+    case swipe(key: KeyID, from: NormalizedPoint, to: NormalizedPoint, durationMs: Int)
+    /// Caméra à la souris (FPS/TPS) : la souris déplace un doigt virtuel dans la zone.
+    case aim(center: NormalizedPoint, sensitivity: Double)
+
+    /// Touches que cette commande capture.
+    public var keys: [KeyID] {
+        switch self {
+        case let .tap(key, _), let .swipe(key, _, _, _): return [key]
+        case let .joystick(up, down, left, right, _, _): return [up, down, left, right]
+        case .aim: return []
+        }
+    }
+
+    /// Position principale (pour l'éditeur et l'affichage).
+    public var anchor: NormalizedPoint {
+        switch self {
+        case let .tap(_, at): return at
+        case let .joystick(_, _, _, _, center, _): return center
+        case let .swipe(_, from, _, _): return from
+        case let .aim(center, _): return center
+        }
+    }
+
+    public var displayName: String {
+        switch self {
+        case .tap: return "Touche"
+        case .joystick: return "Joystick"
+        case .swipe: return "Glissement"
+        case .aim: return "Visée souris"
+        }
+    }
+}
+
+public struct GameControl: Identifiable, Equatable, Codable, Sendable {
+    public var id: UUID
+    public var kind: ControlKind
+    public var label: String?
+
+    public init(id: UUID = UUID(), kind: ControlKind, label: String? = nil) {
+        self.id = id; self.kind = kind; self.label = label
+    }
+}
+
+/// Profil de touches pour un jeu.
+public struct GameProfile: Identifiable, Equatable, Codable, Sendable {
+    public var id: UUID
+    public var name: String
+    /// Paquet Android du jeu (ex. `com.supercell.brawlstars`) pour l'activer automatiquement.
+    public var packageName: String?
+    public var controls: [GameControl]
+    /// Touche qui active/désactive la visée souris (le curseur est alors capturé).
+    public var aimToggleKey: KeyID?
+
+    public init(id: UUID = UUID(), name: String, packageName: String? = nil,
+                controls: [GameControl] = [], aimToggleKey: KeyID? = nil) {
+        self.id = id; self.name = name; self.packageName = packageName
+        self.controls = controls; self.aimToggleKey = aimToggleKey
+    }
+
+    /// Conflits : une même touche utilisée par deux commandes.
+    public var conflictingKeys: Set<KeyID> {
+        var seen: Set<KeyID> = []
+        var dup: Set<KeyID> = []
+        var all = controls.flatMap { $0.kind.keys }
+        if let t = aimToggleKey { all.append(t) }
+        for k in all where !seen.insert(k).inserted { dup.insert(k) }
+        return dup
+    }
+
+    public var aimControl: GameControl? {
+        controls.first { if case .aim = $0.kind { return true } else { return false } }
+    }
+}
+
+public extension GameProfile {
+    /// Profils fournis pour démarrer vite (positions typiques en paysage, modifiables dans l'éditeur).
+    static var starters: [GameProfile] {
+        [
+            GameProfile(
+                name: "MOBA / Brawl (paysage)",
+                controls: [
+                    GameControl(kind: .joystick(up: KeyID("KeyW"), down: KeyID("KeyS"), left: KeyID("KeyA"),
+                                                right: KeyID("KeyD"), center: NormalizedPoint(x: 0.14, y: 0.72),
+                                                radius: 0.11), label: "Déplacement"),
+                    GameControl(kind: .tap(key: .mouseLeft, at: NormalizedPoint(x: 0.86, y: 0.72)), label: "Attaque"),
+                    GameControl(kind: .tap(key: KeyID("KeyE"), at: NormalizedPoint(x: 0.74, y: 0.80)), label: "Super"),
+                    GameControl(kind: .tap(key: KeyID("KeyQ"), at: NormalizedPoint(x: 0.70, y: 0.62)), label: "Gadget"),
+                    GameControl(kind: .tap(key: .space, at: NormalizedPoint(x: 0.92, y: 0.52)), label: "Hypercharge"),
+                ]),
+            GameProfile(
+                name: "FPS / Battle royale (paysage)",
+                controls: [
+                    GameControl(kind: .joystick(up: KeyID("KeyW"), down: KeyID("KeyS"), left: KeyID("KeyA"),
+                                                right: KeyID("KeyD"), center: NormalizedPoint(x: 0.15, y: 0.70),
+                                                radius: 0.10), label: "Déplacement"),
+                    GameControl(kind: .aim(center: NormalizedPoint(x: 0.62, y: 0.45), sensitivity: 1.0), label: "Caméra"),
+                    GameControl(kind: .tap(key: .mouseLeft, at: NormalizedPoint(x: 0.88, y: 0.60)), label: "Tir"),
+                    GameControl(kind: .tap(key: .mouseRight, at: NormalizedPoint(x: 0.93, y: 0.42)), label: "Viser"),
+                    GameControl(kind: .tap(key: .space, at: NormalizedPoint(x: 0.92, y: 0.78)), label: "Saut"),
+                    GameControl(kind: .tap(key: KeyID("KeyC"), at: NormalizedPoint(x: 0.85, y: 0.88)), label: "Accroupi"),
+                    GameControl(kind: .tap(key: KeyID("KeyR"), at: NormalizedPoint(x: 0.78, y: 0.88)), label: "Recharger"),
+                ],
+                aimToggleKey: KeyID("Backquote")),
+        ]
+    }
+}
