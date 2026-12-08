@@ -4,7 +4,9 @@ import MiroirCore
 import MiroirMac
 
 /// Parcours complet automatisé : connexion → image → toucher → clavier → rotation → arrêt.
-/// Usage : swift run KevMiroirSmoke --serial emulator-5554 [--seconds 6] [--preset balanced|competition|quality] [--no-audio]
+/// Par défaut le parcours ne touche à rien sur le téléphone (lecture de l'image et du son seulement) ;
+/// --intrusive ajoute toucher, Accueil et rotation (émulateur uniquement).
+/// Usage : swift run KevMiroirSmoke --serial emulator-5554 --intrusive [--seconds 6] [--preset balanced|competition|quality] [--no-audio]
 ///         [--start-app dev.kevin.kanto2026 --app-wait 12 --keys KeyW:800,KeyD:800,KeyE:150 --out dossier]
 /// Sortie : rapport JSON sur stdout, code 0 si tout est bon.
 
@@ -70,11 +72,13 @@ func run() async -> Report {
         guard let size = session.videoSize else { report.error = "Taille vidéo inconnue"; session.stop(); return report }
         report.videoSize = size.description
 
-        // Toucher au centre, appui Accueil, puis texte : vérifie que le canal de contrôle accepte tout.
+        // Actions qui modifient l'écran du téléphone (toucher, Accueil, rotation) : seulement avec
+        // --intrusive, pour ne jamais déranger une partie en cours sur un vrai téléphone.
+        let intrusive = CommandLine.arguments.contains("--intrusive")
         let center = DevicePosition(point: IntPoint(x: size.width / 2, y: size.height / 2), frameSize: size)
-        session.send([.injectTouch(action: .down, pointerID: PointerID.genericFinger, position: center, pressure: 1),
+        if intrusive { session.send([.injectTouch(action: .down, pointerID: PointerID.genericFinger, position: center, pressure: 1),
                       .injectTouch(action: .up, pointerID: PointerID.genericFinger, position: center, pressure: 0),
-                      .injectKeycode(action: .down, keycode: .home), .injectKeycode(action: .up, keycode: .home)])
+                      .injectKeycode(action: .down, keycode: .home), .injectKeycode(action: .up, keycode: .home)]) }
 
         // Option : lancer un jeu puis lui envoyer de vraies touches (ex. Pokemake).
         if let pkg = argument("--start-app") {
@@ -103,9 +107,9 @@ func run() async -> Report {
         let elapsed = Date().timeIntervalSince(measureStart)
 
         // Rotation : la taille doit s'inverser (ou au moins changer) puis on revient.
-        session.send(.rotateDevice)
+        if intrusive { session.send(.rotateDevice) }
         let rotStart = Date()
-        while Date().timeIntervalSince(rotStart) < 5 {
+        while intrusive, Date().timeIntervalSince(rotStart) < 5 {
             if let s = session.videoSize, s != size { report.rotationObserved = true; break }
             try await Task.sleep(nanoseconds: 100_000_000)
         }
