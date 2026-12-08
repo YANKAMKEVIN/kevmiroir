@@ -35,6 +35,7 @@ final class SurfaceView: NSView {
     private var sizeSubscription: AnyCancellable?
     private var modeSubscription: AnyCancellable?
     private weak var observedWindow: NSWindow?
+    private var fullScreenKeyMonitor: Any?
     /// Fenêtre de jeu actuelle (pour ⌘F, quelle que soit la fenêtre au premier plan).
     static weak var current: SurfaceView?
 
@@ -83,6 +84,7 @@ final class SurfaceView: NSView {
         super.viewDidMoveToWindow()
         guard let window else { return }
         SurfaceView.current = self
+        installFullScreenShortcut()
         window.makeFirstResponder(self)
         window.acceptsMouseMovedEvents = true
         // Sans ça, le bouton vert et ⌘F ne proposent pas le plein écran pour cette fenêtre.
@@ -174,6 +176,27 @@ final class SurfaceView: NSView {
     }
 
     @objc private func liveResizeEnded() { snapToVideoAspect() }
+
+    /// ⌘F traité ici, avant le menu : après une bascule par le bouton vert, une fenêtre de transition
+    /// d'AppKit peut garder le raccourci et le menu ne le reçoit plus.
+    private func installFullScreenShortcut() {
+        guard fullScreenKeyMonitor == nil else { return }
+        fullScreenKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, let window = self.window, window.isVisible,
+                  event.keyCode == 0x03, // touche F physique
+                  event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command else { return event }
+            // Seulement pour la fenêtre de jeu (ou une fenêtre de transition sans barre de titre).
+            if let target = event.window, target !== window, target.styleMask.contains(.titled) { return event }
+            SurfaceView.allowFullScreen(window)
+            window.toggleFullScreen(nil)
+            return nil
+        }
+    }
+
+    override func removeFromSuperview() {
+        if let monitor = fullScreenKeyMonitor { NSEvent.removeMonitor(monitor); fullScreenKeyMonitor = nil }
+        super.removeFromSuperview()
+    }
 
     @objc private func becameKey() { if let window { SurfaceView.allowFullScreen(window) } }
 
