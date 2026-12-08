@@ -14,8 +14,8 @@ struct MirrorScreen: View {
                 Placeholder(title: "Aucune partie en cours", message: "Lance une partie depuis l'accueil.")
             }
         }
-        .background(Color.black)
-        .ignoresSafeArea()
+        // La vidéo reste sous la barre de titre (sinon le haut du jeu est caché) ; seul le fond noir la déborde.
+        .background(Color.black.ignoresSafeArea())
         .onDisappear { model.stopSession() }
     }
 }
@@ -44,7 +44,12 @@ private struct SessionView: View {
             }
             .padding(12)
             if controller.mode == .edit {
-                HStack { Spacer(); EditorPanel(controller: controller).padding(12) }
+                // Défilant : le panneau ne force jamais la fenêtre à grandir.
+                HStack {
+                    Spacer()
+                    ScrollView(.vertical, showsIndicators: false) { EditorPanel(controller: controller).padding(12) }
+                        .fixedSize(horizontal: true, vertical: false)
+                }
             }
         }
         // En mode jeu, la barre ne réapparaît pas au survol : elle masquerait le haut du jeu.
@@ -132,7 +137,7 @@ private struct TopBar: View {
                 .buttonStyle(ChipButtonStyle(active: controller.mode == .edit))
                 .disabled(controller.profile == nil)
                 .help("Placer les touches sur l'écran (⌘E)")
-            Button { NSApp.keyWindow?.toggleFullScreen(nil) } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
+            Button { SurfaceView.toggleFullScreen() } label: { Image(systemName: "arrow.up.left.and.arrow.down.right") }
                 .buttonStyle(ChipButtonStyle()).help("Plein écran (⌘F)")
         }
         .padding(.horizontal, 12)
