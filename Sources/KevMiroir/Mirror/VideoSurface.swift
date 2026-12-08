@@ -93,6 +93,15 @@ final class SurfaceView: NSView {
                 center.removeObserver(self, name: NSWindow.didResignKeyNotification, object: old)
                 center.removeObserver(self, name: NSWindow.didEndLiveResizeNotification, object: old)
                 center.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: old)
+                center.removeObserver(self, name: NSWindow.didExitFullScreenNotification, object: old)
+                center.removeObserver(self, name: NSWindow.didEnterFullScreenNotification, object: old)
+                center.removeObserver(self, name: NSWindow.didResizeNotification, object: old)
+            }
+            // SwiftUI réécrit le réglage à chaque recalcul des tailles min/max (entrée/sortie du plein
+            // écran, redimensionnement) : on le corrige juste après lui.
+            for name in [NSWindow.didExitFullScreenNotification, NSWindow.didEnterFullScreenNotification,
+                         NSWindow.didResizeNotification] {
+                center.addObserver(self, selector: #selector(reapplyFullScreenLater), name: name, object: window)
             }
             center.addObserver(self, selector: #selector(becameKey), name: NSWindow.didBecomeKeyNotification, object: window)
             center.addObserver(self, selector: #selector(lostFocus), name: NSWindow.didResignKeyNotification, object: window)
@@ -167,6 +176,12 @@ final class SurfaceView: NSView {
     @objc private func liveResizeEnded() { snapToVideoAspect() }
 
     @objc private func becameKey() { if let window { SurfaceView.allowFullScreen(window) } }
+
+    @objc private func reapplyFullScreenLater() {
+        DispatchQueue.main.async { [weak self] in
+            if let window = self?.window { SurfaceView.allowFullScreen(window) }
+        }
+    }
 
     @objc private func lostFocus() {
         setAiming(false)
