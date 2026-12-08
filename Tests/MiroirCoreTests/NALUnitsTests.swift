@@ -66,3 +66,35 @@ final class NALUnitsTests: XCTestCase {
         XCTAssertNotNil(out?.newParameterSets)
     }
 }
+
+final class ReactionProbeTests: XCTestCase {
+    func testDetectsSpikeAfterArming() {
+        var p = ReactionProbe(factor: 2.5, minimumBytes: 1_000, window: 10)
+        for i in 0..<10 { XCTAssertNil(p.frame(bytes: 2_000, at: Double(i) * 0.033)) }
+        XCTAssertNil(p.frame(bytes: 50_000, at: 0.4), "pic sans touche envoyée : ignoré")
+        p.arm(at: 1.0)
+        XCTAssertTrue(p.isArmed)
+        XCTAssertNil(p.frame(bytes: 2_100, at: 1.03))
+        XCTAssertNil(p.frame(bytes: 9_000, at: 0.99), "image antérieure à la touche")
+        let d = p.frame(bytes: 40_000, at: 1.08)
+        XCTAssertEqual(d ?? -1, 0.08, accuracy: 1e-9)
+        XCTAssertFalse(p.isArmed)
+    }
+
+    func testNeedsWarmupAndMinimumSize() {
+        var p = ReactionProbe(factor: 2, minimumBytes: 10_000, window: 5)
+        p.arm(at: 0)
+        XCTAssertNil(p.frame(bytes: 99_999, at: 0.1), "pas assez d'historique")
+        for _ in 0..<5 { _ = p.frame(bytes: 100, at: 0.2) }
+        XCTAssertNil(p.frame(bytes: 5_000, at: 0.3), "sous le minimum absolu")
+        XCTAssertNotNil(p.frame(bytes: 10_000, at: 0.4))
+        XCTAssertEqual(p.baseline, 100)
+    }
+
+    func testSummary() {
+        XCTAssertNil(ReactionProbe.summary([]))
+        let s = ReactionProbe.summary([0.05, 0.07, 0.06, 0.2, 0.065])!
+        XCTAssertEqual(s.median, 0.065)
+        XCTAssertEqual(s.p90, 0.2)
+    }
+}

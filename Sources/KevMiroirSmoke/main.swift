@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 import Foundation
 import MiroirCore
 import MiroirMac
@@ -7,6 +8,7 @@ import MiroirMac
 /// Par défaut le parcours ne touche à rien sur le téléphone (lecture de l'image et du son seulement) ;
 /// --intrusive ajoute toucher, Accueil et rotation (émulateur uniquement).
 /// Usage : swift run KevMiroirSmoke --serial emulator-5554 --intrusive [--seconds 6] [--preset balanced|competition|quality] [--no-audio]
+///         [--reaction 10 --reaction-key Escape]  (ouvre/ferme un menu et mesure le temps de réaction)
 ///         [--start-app dev.kevin.kanto2026 --app-wait 12 --keys KeyW:800,KeyD:800,KeyE:150 --out dossier]
 /// Sortie : rapport JSON sur stdout, code 0 si tout est bon.
 
@@ -26,6 +28,9 @@ struct Report: Encodable {
     var appStarted: String?
     var keysSent: [String] = []
     var screenshots: [String] = []
+    var reactionSamplesMs: [Int] = []
+    var reactionMedianMs: Int?
+    var reactionP90Ms: Int?
     var error: String?
     var passed = false
 }
@@ -99,6 +104,32 @@ func run() async -> Report {
                 report.keysSent.append("\(key.rawValue):\(ms)")
             }
             try await screencap(adb, device.serial, "apres-touches", &report)
+        }
+
+        // Option : temps de réaction. On ouvre/ferme N fois un menu avec une vraie touche (Échap par défaut)
+        // et on mesure l'arrivée de l'image modifiée.
+        if let n = argument("--reaction").flatMap(Int.init), n > 0 {
+            let key = KeyID(argument("--reaction-key") ?? "Escape")
+            final class Box: @unchecked Sendable { var probe = ReactionProbe(); var got: Double?; let lock = NSLock() }
+            let box = Box()
+            session.renderer.onPacket = { bytes, t in
+                box.lock.lock(); defer { box.lock.unlock() }
+                if let d = box.probe.frame(bytes: bytes, at: t) { box.got = d }
+            }
+            try await Task.sleep(nanoseconds: 1_500_000_000)
+            for _ in 0..<(n * 2) {
+                box.lock.lock(); box.got = nil; box.probe.arm(at: CACurrentMediaTime()); box.lock.unlock()
+                session.send(TouchModeTranslator.gameKey(key, down: true, modifiers: []))
+                try await Task.sleep(nanoseconds: 60_000_000)
+                session.send(TouchModeTranslator.gameKey(key, down: false, modifiers: []))
+                try await Task.sleep(nanoseconds: 1_400_000_000)
+                box.lock.lock(); let d = box.got; box.lock.unlock()
+                if let d { report.reactionSamplesMs.append(Int((d * 1000).rounded())) }
+            }
+            session.renderer.onPacket = nil
+            if let s = ReactionProbe.summary(report.reactionSamplesMs.map(Double.init)) {
+                report.reactionMedianMs = Int(s.median); report.reactionP90Ms = Int(s.p90)
+            }
         }
 
         let measureStart = Date()
