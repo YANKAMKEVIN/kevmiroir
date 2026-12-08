@@ -53,7 +53,18 @@ final class SurfaceView: NSView {
 
     /// Plein écran de la fenêtre de jeu.
     static func toggleFullScreen() {
-        (current?.window ?? NSApp.keyWindow)?.toggleFullScreen(nil)
+        guard let window = current?.window ?? NSApp.keyWindow else { return }
+        allowFullScreen(window)
+        window.toggleFullScreen(nil)
+    }
+
+    /// SwiftUI classe la fenêtre « Partie » comme auxiliaire (pas de plein écran) et peut remettre
+    /// ce réglage : on le corrige à l'ouverture, à chaque prise de focus et juste avant de basculer.
+    static func allowFullScreen(_ window: NSWindow) {
+        var behavior = window.collectionBehavior
+        behavior.remove([.fullScreenAuxiliary, .fullScreenNone, .auxiliary])
+        behavior.insert([.fullScreenPrimary, .primary])
+        if behavior != window.collectionBehavior { window.collectionBehavior = behavior }
     }
 
     override var isFlipped: Bool { true }
@@ -75,13 +86,15 @@ final class SurfaceView: NSView {
         window.makeFirstResponder(self)
         window.acceptsMouseMovedEvents = true
         // Sans ça, le bouton vert et ⌘F ne proposent pas le plein écran pour cette fenêtre.
-        window.collectionBehavior.insert(.fullScreenPrimary)
+        SurfaceView.allowFullScreen(window)
         if observedWindow !== window {
             let center = NotificationCenter.default
             if let old = observedWindow {
                 center.removeObserver(self, name: NSWindow.didResignKeyNotification, object: old)
                 center.removeObserver(self, name: NSWindow.didEndLiveResizeNotification, object: old)
+                center.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: old)
             }
+            center.addObserver(self, selector: #selector(becameKey), name: NSWindow.didBecomeKeyNotification, object: window)
             center.addObserver(self, selector: #selector(lostFocus), name: NSWindow.didResignKeyNotification, object: window)
             center.addObserver(self, selector: #selector(liveResizeEnded), name: NSWindow.didEndLiveResizeNotification, object: window)
             observedWindow = window
@@ -152,6 +165,8 @@ final class SurfaceView: NSView {
     }
 
     @objc private func liveResizeEnded() { snapToVideoAspect() }
+
+    @objc private func becameKey() { if let window { SurfaceView.allowFullScreen(window) } }
 
     @objc private func lostFocus() {
         setAiming(false)
