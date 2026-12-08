@@ -146,7 +146,7 @@ final class ADBDevicesParserTests: XCTestCase {
         let out = """
         * daemon started successfully
         List of devices attached
-        adb-RFCX80Y0FVX-daOvI1._adb-tls-connect._tcp device product:e1sxeea model:SM_S921B device:e1s transport_id:1
+        adb-R5CT00TEST0-abCdE1._adb-tls-connect._tcp device product:e1sxeea model:SM_S921B device:e1s transport_id:1
         emulator-5554          device product:sdk_gphone64_arm64 model:sdk_gphone64_arm64 device:emu64a transport_id:3
         R58W123ABC unauthorized usb:1-1 transport_id:4
         R58W999 no permissions (user in plugdev group); see [http://developer.android.com/tools/device.html] usb:1-2
@@ -154,7 +154,7 @@ final class ADBDevicesParserTests: XCTestCase {
 
         """
         let devices = ADBDevicesParser.parse(out)
-        XCTAssertEqual(devices.map(\.serial), ["adb-RFCX80Y0FVX-daOvI1._adb-tls-connect._tcp", "emulator-5554", "R58W123ABC", "R58W999", "192.168.1.20:5555"])
+        XCTAssertEqual(devices.map(\.serial), ["adb-R5CT00TEST0-abCdE1._adb-tls-connect._tcp", "emulator-5554", "R58W123ABC", "R58W999", "192.168.1.20:5555"])
         XCTAssertEqual(devices[0].displayName, "Galaxy S24")
         XCTAssertEqual(devices[0].transport, .wifi)
         XCTAssertTrue(devices[0].isReady)

@@ -5,6 +5,7 @@ import XCTest
 
 final class MiroirMacTests: XCTestCase {
     /// Le module téléphone embarqué doit être exactement scrcpy-server v5.0.1 officiel.
+    @MainActor
     func testBundledServerIsPinnedRelease() throws {
         let url = try XCTUnwrap(MirrorSession.bundledServerURL)
         let digest = SHA256.hash(data: try Data(contentsOf: url)).map { String(format: "%02x", $0) }.joined()
@@ -48,7 +49,7 @@ final class MiroirMacTests: XCTestCase {
         addr.sin_addr.s_addr = inet_addr("127.0.0.1")
         var one: Int32 = 1
         setsockopt(listener, SOL_SOCKET, SO_REUSEADDR, &one, socklen_t(MemoryLayout<Int32>.size))
-        _ = withUnsafePointer(to: &addr) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(listener, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
+        _ = withUnsafePointer(to: &addr) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(listener, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) } }
         listen(listener, 1)
         var len = socklen_t(MemoryLayout<sockaddr_in>.size)
         _ = withUnsafeMutablePointer(to: &addr) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(listener, $0, &len) } }

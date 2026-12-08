@@ -29,6 +29,15 @@ struct HomeView: View {
             }
         }
         .foregroundStyle(Theme.textPrimary)
+        .onReceive(model.$devices) { _ in autoplayIfRequested() }
+    }
+
+    /// `KEVMIROIR_AUTOPLAY=<série>` : lance directement la partie (tests de bout en bout, raccourcis).
+    private func autoplayIfRequested() {
+        guard let serial = ProcessInfo.processInfo.environment["KEVMIROIR_AUTOPLAY"], model.session == nil,
+              model.devices.contains(where: { $0.serial == serial && $0.isReady }) else { return }
+        model.selectedSerial = serial
+        model.play(openWindow: openWindow)
     }
 
     private var header: some View {
