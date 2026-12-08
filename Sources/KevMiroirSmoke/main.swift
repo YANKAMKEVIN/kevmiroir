@@ -17,6 +17,7 @@ struct Report: Encodable {
     var framesDropped = 0
     var averageFPS = 0.0
     var audioActive = false
+    var audioFallback = false
     var layerFailed = false
     var rotationObserved = false
     var error: String?
@@ -85,6 +86,7 @@ func run() async -> Report {
         report.framesDropped = session.renderer.framesDropped
         report.averageFPS = Double(report.framesDisplayed - framesAtStart) / elapsed
         report.audioActive = session.audioActive
+        report.audioFallback = session.audioUnavailable
         report.layerFailed = session.renderer.layer.status == .failed
         if case let .failed(msg) = session.phase { report.error = msg }
         session.stop()
