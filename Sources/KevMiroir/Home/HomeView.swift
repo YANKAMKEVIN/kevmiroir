@@ -29,15 +29,21 @@ struct HomeView: View {
             }
         }
         .foregroundStyle(Theme.textPrimary)
-        .onReceive(model.$devices) { _ in autoplayIfRequested() }
+        .onReceive(model.$devices) { devices in autoplayIfRequested(devices: devices) }
     }
 
     /// `KEVMIROIR_AUTOPLAY=<série>` : lance directement la partie (tests de bout en bout, raccourcis).
-    private func autoplayIfRequested() {
+    /// `devices` vient de l'éditeur `@Published`, émis *avant* l'affectation : `model.devices` est encore
+    /// l'ancienne liste à ce moment-là, d'où le paramètre. La partie est lancée au tour suivant de la boucle
+    /// principale, quand le modèle est à jour.
+    private func autoplayIfRequested(devices: [ADBDevice]) {
         guard let serial = ProcessInfo.processInfo.environment["KEVMIROIR_AUTOPLAY"], model.session == nil,
-              model.devices.contains(where: { $0.serial == serial && $0.isReady }) else { return }
-        model.selectedSerial = serial
-        model.play(openWindow: openWindow)
+              devices.contains(where: { $0.serial == serial && $0.isReady }) else { return }
+        DispatchQueue.main.async {
+            guard model.session == nil else { return }
+            model.selectedSerial = serial
+            model.play(openWindow: openWindow)
+        }
     }
 
     private var header: some View {
