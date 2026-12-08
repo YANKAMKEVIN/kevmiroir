@@ -101,7 +101,7 @@ final class SurfaceView: NSView {
             // écran, redimensionnement) : on le corrige juste après lui.
             for name in [NSWindow.didExitFullScreenNotification, NSWindow.didEnterFullScreenNotification,
                          NSWindow.didResizeNotification] {
-                center.addObserver(self, selector: #selector(reapplyFullScreenLater), name: name, object: window)
+                center.addObserver(self, selector: #selector(reapplyFullScreenLater(_:)), name: name, object: window)
             }
             center.addObserver(self, selector: #selector(becameKey), name: NSWindow.didBecomeKeyNotification, object: window)
             center.addObserver(self, selector: #selector(lostFocus), name: NSWindow.didResignKeyNotification, object: window)
@@ -177,9 +177,17 @@ final class SurfaceView: NSView {
 
     @objc private func becameKey() { if let window { SurfaceView.allowFullScreen(window) } }
 
-    @objc private func reapplyFullScreenLater() {
+    @objc private func reapplyFullScreenLater(_ note: Notification) {
+        let fullScreenChanged = note.name != NSWindow.didResizeNotification
         DispatchQueue.main.async { [weak self] in
-            if let window = self?.window { SurfaceView.allowFullScreen(window) }
+            guard let self, let window = self.window else { return }
+            SurfaceView.allowFullScreen(window)
+            // Après une bascule par le bouton vert, le focus clavier peut quitter la vue :
+            // les raccourcis (⌘F…) n'atteignent plus le menu. On le remet sur l'image.
+            if fullScreenChanged {
+                window.makeKeyAndOrderFront(nil)
+                window.makeFirstResponder(self)
+            }
         }
     }
 
