@@ -63,6 +63,20 @@ final class TouchModeTests: XCTestCase {
     }
 }
 
+final class GameKeyTests: XCTestCase {
+    func testLettersAreRealKeysNotText() {
+        XCTAssertEqual(TouchModeTranslator.gameKey(KeyID("KeyW"), down: true, modifiers: []),
+                       [.injectKeycode(action: .down, keycode: AndroidKeycode(rawValue: 51))])
+        XCTAssertEqual(TouchModeTranslator.gameKey(KeyID("KeyW"), down: false, modifiers: []),
+                       [.injectKeycode(action: .up, keycode: AndroidKeycode(rawValue: 51))])
+        XCTAssertEqual(TouchModeTranslator.gameKey(.shiftLeft, down: true, modifiers: [.shiftOn]),
+                       [.injectKeycode(action: .down, keycode: .shiftLeft, metaState: [.shiftOn])])
+        XCTAssertEqual(TouchModeTranslator.gameKey(.escape, down: true, modifiers: []),
+                       [.injectKeycode(action: .down, keycode: .escape)])
+        XCTAssertTrue(TouchModeTranslator.gameKey(KeyID("MetaLeft"), down: true, modifiers: []).isEmpty)
+    }
+}
+
 final class KeyLabelTests: XCTestCase {
     func testAZERTYLettersComeFromLayout() {
         let azerty: [String: String] = ["KeyQ": "a", "KeyW": "z", "KeyA": "q", "KeyM": ",", "Semicolon": "m"]

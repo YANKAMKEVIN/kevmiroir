@@ -285,6 +285,7 @@ private struct ProfilesSection: View {
     }
 
     private func summary(_ p: GameProfile) -> String {
+        if p.sendKeysToGame && p.controls.isEmpty { return "Ton clavier pilote le jeu directement · la souris touche l'écran." }
         if p.controls.isEmpty { return "Vide : lance la partie puis ⌘E pour placer tes touches." }
         let labels = p.controls.compactMap(\.label).prefix(4).joined(separator: " · ")
         return "\(p.controls.count) commandes · \(labels)"

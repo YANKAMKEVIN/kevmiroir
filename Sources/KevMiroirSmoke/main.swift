@@ -5,6 +5,7 @@ import MiroirMac
 
 /// Parcours complet automatisé : connexion → image → toucher → clavier → rotation → arrêt.
 /// Usage : swift run KevMiroirSmoke --serial emulator-5554 [--seconds 6] [--preset balanced|competition|quality] [--no-audio]
+///         [--start-app dev.kevin.kanto2026 --app-wait 12 --keys KeyW:800,KeyD:800,KeyE:150 --out dossier]
 /// Sortie : rapport JSON sur stdout, code 0 si tout est bon.
 
 struct Report: Encodable {
@@ -20,6 +21,9 @@ struct Report: Encodable {
     var audioFallback = false
     var layerFailed = false
     var rotationObserved = false
+    var appStarted: String?
+    var keysSent: [String] = []
+    var screenshots: [String] = []
     var error: String?
     var passed = false
 }
@@ -68,6 +72,27 @@ func run() async -> Report {
                       .injectTouch(action: .up, pointerID: PointerID.genericFinger, position: center, pressure: 0),
                       .injectKeycode(action: .down, keycode: .home), .injectKeycode(action: .up, keycode: .home)])
 
+        // Option : lancer un jeu puis lui envoyer de vraies touches (ex. Pokemake).
+        if let pkg = argument("--start-app") {
+            session.send(.startApp(name: pkg))
+            report.appStarted = pkg
+            try await Task.sleep(nanoseconds: UInt64((Double(argument("--app-wait") ?? "12") ?? 12) * 1e9))
+            try await screencap(adb, device.serial, "avant-touches", &report)
+            for item in (argument("--keys") ?? "").split(separator: ",") {
+                let parts = item.split(separator: ":")
+                let key = KeyID(String(parts[0]))
+                let ms = parts.count > 1 ? (UInt64(parts[1]) ?? 150) : 150
+                let down = TouchModeTranslator.gameKey(key, down: true, modifiers: [])
+                guard !down.isEmpty else { continue }
+                session.send(down)
+                try await Task.sleep(nanoseconds: ms * 1_000_000)
+                session.send(TouchModeTranslator.gameKey(key, down: false, modifiers: []))
+                try await Task.sleep(nanoseconds: 250_000_000)
+                report.keysSent.append("\(key.rawValue):\(ms)")
+            }
+            try await screencap(adb, device.serial, "apres-touches", &report)
+        }
+
         let measureStart = Date()
         let framesAtStart = session.renderer.framesDisplayed
         try await Task.sleep(nanoseconds: UInt64(seconds * 1e9))
@@ -95,6 +120,18 @@ func run() async -> Report {
         report.error = (error as? LocalizedError)?.errorDescription ?? "\(error)"
     }
     return report
+}
+
+/// Capture l'écran du téléphone (preuve visuelle du parcours) dans le dossier `--out` (par défaut /tmp).
+@MainActor
+func screencap(_ adb: ADBClient, _ serial: String, _ name: String, _ report: inout Report) async throws {
+    let dir = argument("--out") ?? NSTemporaryDirectory()
+    let remote = "/data/local/tmp/kevmiroir-\(name).png"
+    try await adb.run(["shell", "screencap", "-p", remote], serial: serial)
+    let local = (dir as NSString).appendingPathComponent("\(name).png")
+    try await adb.run(["pull", remote, local], serial: serial)
+    try? await adb.run(["shell", "rm", remote], serial: serial)
+    report.screenshots.append(local)
 }
 
 let app = NSApplication.shared

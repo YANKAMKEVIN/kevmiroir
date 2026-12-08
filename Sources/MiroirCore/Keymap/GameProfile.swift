@@ -59,12 +59,32 @@ public struct GameProfile: Identifiable, Equatable, Codable, Sendable {
     public var controls: [GameControl]
     /// Touche qui active/désactive la visée souris (le curseur est alors capturé).
     public var aimToggleKey: KeyID?
+    /// Le jeu gère lui-même le clavier (ex. jeux Godot/Unity) : les touches non placées sur l'écran
+    /// lui sont transmises telles quelles, comme un vrai clavier branché au téléphone.
+    public var sendKeysToGame: Bool
 
     public init(id: UUID = UUID(), name: String, packageName: String? = nil,
-                controls: [GameControl] = [], aimToggleKey: KeyID? = nil) {
+                controls: [GameControl] = [], aimToggleKey: KeyID? = nil, sendKeysToGame: Bool = false) {
         self.id = id; self.name = name; self.packageName = packageName
-        self.controls = controls; self.aimToggleKey = aimToggleKey
+        self.controls = controls; self.aimToggleKey = aimToggleKey; self.sendKeysToGame = sendKeysToGame
     }
+
+    private enum CodingKeys: String, CodingKey { case id, name, packageName, controls, aimToggleKey, sendKeysToGame }
+
+    /// Décodage tolérant : un champ ajouté dans une version récente prend sa valeur par défaut
+    /// quand on relit une sauvegarde plus ancienne.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        name = try c.decode(String.self, forKey: .name)
+        packageName = try c.decodeIfPresent(String.self, forKey: .packageName)
+        controls = try c.decodeIfPresent([GameControl].self, forKey: .controls) ?? []
+        aimToggleKey = try c.decodeIfPresent(KeyID.self, forKey: .aimToggleKey)
+        sendKeysToGame = try c.decodeIfPresent(Bool.self, forKey: .sendKeysToGame) ?? false
+    }
+
+    /// Le mode jeu a-t-il quelque chose à faire avec ce profil ?
+    public var isPlayable: Bool { !controls.isEmpty || sendKeysToGame }
 
     /// Conflits : une même touche utilisée par deux commandes.
     public var conflictingKeys: Set<KeyID> {
@@ -82,6 +102,16 @@ public struct GameProfile: Identifiable, Equatable, Codable, Sendable {
 }
 
 public extension GameProfile {
+    /// Pokemake (jeu Godot de Kevin) : il comprend déjà le clavier (ZQSD/flèches, E/Espace, Maj, Échap/M, B).
+    /// On transmet donc les vraies touches ; la souris reste un doigt pour les menus et les combats.
+    static let pokemakeID = UUID(uuidString: "5A1E0000-0000-4000-8000-00000000CAFE")!
+    static var pokemake: GameProfile {
+        GameProfile(id: pokemakeID, name: "Pokemake", packageName: "dev.kevin.kanto2026", sendKeysToGame: true)
+    }
+
+    /// Profils ajoutés une seule fois à toute bibliothèque, même existante (supprimables ensuite).
+    static var seeded: [GameProfile] { [pokemake] }
+
     /// Profils fournis pour démarrer vite (positions typiques en paysage, modifiables dans l'éditeur).
     static var starters: [GameProfile] {
         [

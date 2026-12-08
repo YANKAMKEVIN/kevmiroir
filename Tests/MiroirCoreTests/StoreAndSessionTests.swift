@@ -15,7 +15,9 @@ final class LibraryStoreTests: XCTestCase {
     func testFreshThenRoundTrip() throws {
         let (fresh, outcome) = try store.load()
         XCTAssertEqual(outcome, .fresh)
-        XCTAssertEqual(fresh.profiles.count, GameProfile.starters.count)
+        XCTAssertEqual(fresh.profiles.count, GameProfile.starters.count + GameProfile.seeded.count)
+        var freshCopy = fresh
+        XCTAssertFalse(freshCopy.addNewSeededProfiles(), "une bibliothèque neuve contient déjà les profils fournis")
         var lib = fresh
         lib.preset = .competition
         lib.activeProfileID = lib.profiles[1].id
@@ -75,6 +77,43 @@ final class LibraryStoreTests: XCTestCase {
         XCTAssertEqual(outcome, .migrated(from: 0))
         XCTAssertEqual(lib.profiles, [profile])
         XCTAssertEqual(lib.version, Library.currentVersion)
+    }
+
+    /// Sauvegarde v1 écrite avant l'ajout de `sendKeysToGame` et `seededProfileIDs` : elle doit se relire,
+    /// puis recevoir une seule fois le profil Pokemake.
+    func testOldV1FileWithoutNewFieldsLoadsAndGetsSeededOnce() throws {
+        let old = """
+        {"format":"kevmiroir.library","version":1,"preset":"competition",
+         "settings":{"videoCodec":"h264","maxSize":1600,"maxFPS":120,"bitRate":16000000,"audio":true,"stayAwake":true,"turnScreenOff":false},
+         "profiles":[{"id":"11111111-1111-4111-8111-111111111111","name":"Mon jeu","controls":[]}],
+         "lastDeviceSerial":"R5CT"}
+        """
+        try Data(old.utf8).write(to: store.url)
+        let loaded = try store.load()
+        var lib = loaded.0
+        let outcome = loaded.1
+        XCTAssertEqual(outcome, .loaded)
+        XCTAssertEqual(lib.preset, .competition)
+        XCTAssertEqual(lib.profiles.map(\.name), ["Mon jeu"])
+        XCTAssertFalse(lib.profiles[0].sendKeysToGame)
+        XCTAssertTrue(lib.addNewSeededProfiles())
+        XCTAssertEqual(lib.profiles.first?.id, GameProfile.pokemakeID)
+        XCTAssertFalse(lib.addNewSeededProfiles())
+        // Supprimé par l'utilisateur : il ne revient pas.
+        lib.profiles.removeAll { $0.id == GameProfile.pokemakeID }
+        try store.save(lib)
+        var reloaded = try store.load().0
+        XCTAssertFalse(reloaded.addNewSeededProfiles())
+        XCTAssertFalse(reloaded.profiles.contains { $0.id == GameProfile.pokemakeID })
+    }
+
+    func testPokemakeProfile() throws {
+        let p = GameProfile.pokemake
+        XCTAssertTrue(p.sendKeysToGame)
+        XCTAssertTrue(p.isPlayable)
+        XCTAssertEqual(p.packageName, "dev.kevin.kanto2026")
+        XCTAssertFalse(GameProfile(name: "vide").isPlayable)
+        XCTAssertEqual(try JSONDecoder().decode(GameProfile.self, from: JSONEncoder().encode(p)), p)
     }
 
     func testEveryControlKindSurvivesJSON() throws {

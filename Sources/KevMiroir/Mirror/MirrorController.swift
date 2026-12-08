@@ -33,7 +33,7 @@ final class MirrorController: ObservableObject {
     func attach(session: MirrorSession, profile: GameProfile?) {
         self.session = session
         self.profile = profile
-        mode = profile?.controls.isEmpty == false ? .game : .touch
+        mode = profile?.isPlayable == true ? .game : .touch
         bag = []
         session.$videoSize.compactMap { $0 }.sink { [weak self] size in self?.videoSizeChanged(size) }.store(in: &bag)
         tickTimer?.invalidate()
@@ -93,7 +93,7 @@ final class MirrorController: ObservableObject {
     func toggleEditor() {
         releaseEverything()
         if mode == .edit {
-            mode = profile?.controls.isEmpty == false ? .game : .touch
+            mode = profile?.isPlayable == true ? .game : .touch
             selectedControlID = nil
             waitingForKey = nil
         } else {
@@ -124,6 +124,10 @@ final class MirrorController: ObservableObject {
             send(e.handle(down ? .keyDown(key) : .keyUp(key), now: CACurrentMediaTime()))
             engine = e
             isAiming = e.isAiming
+            return
+        }
+        if mode == .game, profile?.sendKeysToGame == true {
+            send(TouchModeTranslator.gameKey(key, down: down, modifiers: Self.meta(modifiers)))
             return
         }
         send(TouchModeTranslator.key(key, down: down, text: text, modifiers: Self.meta(modifiers)))
