@@ -33,12 +33,39 @@ final class SurfaceView: NSView {
     private var fittedSize: IntSize?
     private var pendingSize: IntSize?
     private var sizeSubscription: AnyCancellable?
+    private var modeSubscription: AnyCancellable?
+    private weak var observedWindow: NSWindow?
+    private var fullScreenKeyMonitor: Any?
+    /// Fenêtre de jeu actuelle (pour ⌘F, quelle que soit la fenêtre au premier plan).
+    static weak var current: SurfaceView?
 
     func followVideoSize(of controller: MirrorController) {
         sizeSubscription = controller.$videoSize
             .compactMap { $0 }
             .receive(on: DispatchQueue.main)
             .sink { [weak self] size in self?.fitWindow(to: size) }
+        // L'éditeur peut agrandir la fenêtre : à sa fermeture, on remet la fenêtre au format de l'image.
+        modeSubscription = controller.$mode
+            .removeDuplicates()
+            .dropFirst()
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] mode in if mode != .edit { self?.snapToVideoAspect() } }
+    }
+
+    /// Plein écran de la fenêtre de jeu.
+    static func toggleFullScreen() {
+        guard let window = current?.window ?? NSApp.keyWindow else { return }
+        allowFullScreen(window)
+        window.toggleFullScreen(nil)
+    }
+
+    /// SwiftUI classe la fenêtre « Partie » comme auxiliaire (pas de plein écran) et peut remettre
+    /// ce réglage : on le corrige à l'ouverture, à chaque prise de focus et juste avant de basculer.
+    static func allowFullScreen(_ window: NSWindow) {
+        var behavior = window.collectionBehavior
+        behavior.remove([.fullScreenAuxiliary, .fullScreenNone, .auxiliary])
+        behavior.insert([.fullScreenPrimary, .primary])
+        if behavior != window.collectionBehavior { window.collectionBehavior = behavior }
     }
 
     override var isFlipped: Bool { true }
@@ -55,9 +82,34 @@ final class SurfaceView: NSView {
 
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
-        window?.makeFirstResponder(self)
-        window?.acceptsMouseMovedEvents = true
-        NotificationCenter.default.addObserver(self, selector: #selector(lostFocus), name: NSWindow.didResignKeyNotification, object: window)
+        guard let window else { return }
+        SurfaceView.current = self
+        installFullScreenShortcut()
+        window.makeFirstResponder(self)
+        window.acceptsMouseMovedEvents = true
+        // Sans ça, le bouton vert et ⌘F ne proposent pas le plein écran pour cette fenêtre.
+        SurfaceView.allowFullScreen(window)
+        if observedWindow !== window {
+            let center = NotificationCenter.default
+            if let old = observedWindow {
+                center.removeObserver(self, name: NSWindow.didResignKeyNotification, object: old)
+                center.removeObserver(self, name: NSWindow.didEndLiveResizeNotification, object: old)
+                center.removeObserver(self, name: NSWindow.didBecomeKeyNotification, object: old)
+                center.removeObserver(self, name: NSWindow.didExitFullScreenNotification, object: old)
+                center.removeObserver(self, name: NSWindow.didEnterFullScreenNotification, object: old)
+                center.removeObserver(self, name: NSWindow.didResizeNotification, object: old)
+            }
+            // SwiftUI réécrit le réglage à chaque recalcul des tailles min/max (entrée/sortie du plein
+            // écran, redimensionnement) : on le corrige juste après lui.
+            for name in [NSWindow.didExitFullScreenNotification, NSWindow.didEnterFullScreenNotification,
+                         NSWindow.didResizeNotification] {
+                center.addObserver(self, selector: #selector(reapplyFullScreenLater(_:)), name: name, object: window)
+            }
+            center.addObserver(self, selector: #selector(becameKey), name: NSWindow.didBecomeKeyNotification, object: window)
+            center.addObserver(self, selector: #selector(lostFocus), name: NSWindow.didResignKeyNotification, object: window)
+            center.addObserver(self, selector: #selector(liveResizeEnded), name: NSWindow.didEndLiveResizeNotification, object: window)
+            observedWindow = window
+        }
         controller?.viewResized(bounds.size)
         if let pendingSize { fitWindow(to: pendingSize) }
     }
@@ -93,11 +145,73 @@ final class SurfaceView: NSView {
         var height = aspect < 1 ? visible.height * 0.9 : min(max(current.width, visible.width * 0.7) / aspect, visible.height * 0.9)
         var width = height * aspect
         if width > visible.width * 0.9 { width = visible.width * 0.9; height = width / aspect }
-        let content = NSRect(x: 0, y: 0, width: width.rounded(), height: height.rounded())
-        var frame = window.frameRect(forContentRect: content)
+        var frame = NSRect(x: 0, y: 0, width: width.rounded(), height: height.rounded() + titleBarHeight(window))
         frame.origin = NSPoint(x: visible.midX - frame.width / 2, y: visible.midY - frame.height / 2)
-        window.contentAspectRatio = NSSize(width: size.width, height: size.height)
         window.setFrame(frame, display: true, animate: true)
+    }
+
+    /// Hauteur de la barre de titre : l'image se place dessous, jamais derrière.
+    private func titleBarHeight(_ window: NSWindow) -> CGFloat {
+        max(0, window.frame.height - window.contentLayoutRect.height)
+    }
+
+    /// Après un redimensionnement à la main (ou la fermeture de l'éditeur), on ajuste la hauteur
+    /// pour que l'image remplisse la fenêtre sans bandes noires, en gardant la largeur et le bord haut.
+    func snapToVideoAspect() {
+        guard let window, !window.styleMask.contains(.fullScreen), let size = fittedSize,
+              size.width > 0, size.height > 0 else { return }
+        let aspect = CGFloat(size.width) / CGFloat(size.height)
+        var frame = window.frame
+        var width = frame.width
+        var videoHeight = (width / aspect).rounded()
+        if let visible = (window.screen ?? NSScreen.main)?.visibleFrame, videoHeight + titleBarHeight(window) > visible.height {
+            videoHeight = visible.height - titleBarHeight(window)
+            width = (videoHeight * aspect).rounded()
+        }
+        let height = videoHeight + titleBarHeight(window)
+        guard abs(height - frame.height) > 1 || abs(width - frame.width) > 1 else { return }
+        frame.origin.y += frame.height - height
+        frame.size = NSSize(width: width, height: height)
+        window.setFrame(frame, display: true, animate: true)
+    }
+
+    @objc private func liveResizeEnded() { snapToVideoAspect() }
+
+    /// ⌘F traité ici, avant le menu : après une bascule par le bouton vert, une fenêtre de transition
+    /// d'AppKit peut garder le raccourci et le menu ne le reçoit plus.
+    private func installFullScreenShortcut() {
+        guard fullScreenKeyMonitor == nil else { return }
+        fullScreenKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, let window = self.window, window.isVisible,
+                  event.keyCode == 0x03, // touche F physique
+                  event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command else { return event }
+            // Seulement pour la fenêtre de jeu (ou une fenêtre de transition sans barre de titre).
+            if let target = event.window, target !== window, target.styleMask.contains(.titled) { return event }
+            SurfaceView.allowFullScreen(window)
+            window.toggleFullScreen(nil)
+            return nil
+        }
+    }
+
+    override func removeFromSuperview() {
+        if let monitor = fullScreenKeyMonitor { NSEvent.removeMonitor(monitor); fullScreenKeyMonitor = nil }
+        super.removeFromSuperview()
+    }
+
+    @objc private func becameKey() { if let window { SurfaceView.allowFullScreen(window) } }
+
+    @objc private func reapplyFullScreenLater(_ note: Notification) {
+        let fullScreenChanged = note.name != NSWindow.didResizeNotification
+        DispatchQueue.main.async { [weak self] in
+            guard let self, let window = self.window else { return }
+            SurfaceView.allowFullScreen(window)
+            // Après une bascule par le bouton vert, le focus clavier peut quitter la vue :
+            // les raccourcis (⌘F…) n'atteignent plus le menu. On le remet sur l'image.
+            if fullScreenChanged {
+                window.makeKeyAndOrderFront(nil)
+                window.makeFirstResponder(self)
+            }
+        }
     }
 
     @objc private func lostFocus() {

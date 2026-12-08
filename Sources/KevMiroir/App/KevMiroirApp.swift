@@ -27,7 +27,7 @@ struct KevMiroirApp: App {
         .defaultSize(width: 1280, height: 640)
         .commands {
             CommandMenu("Partie") {
-                Button("Plein écran") { NSApp.keyWindow?.toggleFullScreen(nil) }
+                Button("Plein écran") { SurfaceView.toggleFullScreen() }
                     .keyboardShortcut("f", modifiers: [.command])
                 Button(model.controller.mode == .game ? "Passer en mode tactile" : "Passer en mode jeu") { model.controller.toggleGameMode() }
                     .keyboardShortcut("g", modifiers: [.command])
