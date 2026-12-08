@@ -92,6 +92,10 @@ private struct TopBar: View {
                     Text("\(session.framesPerSecond) i/s").font(Theme.mono(10)).foregroundStyle(Theme.textSecondary)
                     if let s = session.videoSize { Text(s.description).font(Theme.mono(10)).foregroundStyle(Theme.textTertiary) }
                     if session.audioActive { Image(systemName: "speaker.wave.2.fill").font(.system(size: 9)).foregroundStyle(Theme.textTertiary) }
+                    if session.audioUnavailable {
+                        Image(systemName: "speaker.slash.fill").font(.system(size: 9)).foregroundStyle(Theme.warning)
+                            .help("Ce téléphone ne permet pas de capturer le son : partie lancée sans le son.")
+                    }
                 }
             }
             Divider().frame(height: 22).overlay(Theme.stroke)

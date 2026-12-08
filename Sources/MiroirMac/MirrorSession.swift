@@ -45,8 +45,33 @@ public final class MirrorSession: ObservableObject {
 
     // MARK: - Démarrage
 
+    /// Vrai si le son a dû être coupé parce que le téléphone ne sait pas le capturer.
+    @Published public private(set) var audioUnavailable = false
+
     public func start(device: ADBDevice, settings: StreamSettings) async {
         guard phase != .running else { return }
+        do {
+            try await attempt(device: device, settings: settings)
+        } catch {
+            let detail = serverLog.split(separator: "\n").last(where: { $0.contains("ERROR") || $0.contains("Exception") }).map(String.init)
+            if settings.audio, !stopping {
+                // Certains appareils (émulateur sans son, vieux Android) font planter la capture audio :
+                // on relance une fois sans le son plutôt que d'échouer.
+                cleanUp()
+                audioUnavailable = true
+                var silent = settings
+                silent.audio = false
+                do { try await attempt(device: device, settings: silent); return } catch {
+                    let d2 = serverLog.split(separator: "\n").last(where: { $0.contains("ERROR") || $0.contains("Exception") }).map(String.init)
+                    fail((error as? LocalizedError)?.errorDescription ?? error.localizedDescription, detail: d2)
+                    return
+                }
+            }
+            fail((error as? LocalizedError)?.errorDescription ?? error.localizedDescription, detail: detail)
+        }
+    }
+
+    private func attempt(device: ADBDevice, settings: StreamSettings) async throws {
         stopping = false
         serial = device.serial
         deviceName = device.displayName
@@ -67,7 +92,8 @@ public final class MirrorSession: ObservableObject {
                                           onOutput: { [weak self] line in Task { @MainActor in self?.serverLog += line } },
                                           onExit: { [weak self] status in Task { @MainActor in self?.serverExited(status) } })
 
-            let opened = try await Self.openSockets(port: port, roles: command.socketOrder)
+            let alive = ProcessBox(serverProcess)
+            let opened = try await Self.openSockets(port: port, roles: command.socketOrder, serverAlive: { alive.isRunning })
             sockets = opened.sockets
             if !opened.deviceName.isEmpty { deviceName = Self.friendlyName(opened.deviceName, fallback: device.displayName) }
 
@@ -77,9 +103,6 @@ public final class MirrorSession: ObservableObject {
             startFPSTimer()
             if settings.turnScreenOff { send(.setDisplayPower(on: false)) }
             phase = .running
-        } catch {
-            let detail = serverLog.split(separator: "\n").last(where: { $0.contains("ERROR") }).map(String.init)
-            fail((error as? LocalizedError)?.errorDescription ?? error.localizedDescription, detail: detail)
         }
     }
 
@@ -87,7 +110,8 @@ public final class MirrorSession: ObservableObject {
 
     /// Le tunnel adb accepte la connexion avant que le serveur écoute : on attend l'octet « factice »
     /// envoyé par le serveur sur la première socket pour savoir que c'est vraiment branché.
-    private nonisolated static func openSockets(port: UInt16, roles: [SocketRole]) async throws -> OpenedSockets {
+    private nonisolated static func openSockets(port: UInt16, roles: [SocketRole],
+                                                serverAlive: @escaping @Sendable () -> Bool) async throws -> OpenedSockets {
         try await Task.detached(priority: .userInitiated) {
             var first: TCPStream?
             // Le démarrage de la JVM Android (app_process) peut dépasser 15 s sur un appareil
@@ -96,6 +120,8 @@ public final class MirrorSession: ObservableObject {
             while first == nil {
                 if let s = try? TCPStream(port: port), let dummy = try? s.readExactly(1), dummy == [0] {
                     first = s
+                } else if !serverAlive() {
+                    throw SessionError.serverStopped
                 } else if Date() > deadline {
                     throw SessionError.timeout
                 } else {
@@ -187,6 +213,12 @@ public final class MirrorSession: ObservableObject {
     public func stop() {
         guard !stopping else { return }
         stopping = true
+        cleanUp()
+        if case .failed = phase {} else { phase = .ended }
+    }
+
+    /// Libère sockets, processus et tunnel sans changer la phase (utilisé aussi avant une relance).
+    private func cleanUp() {
         fpsTimer?.invalidate()
         audioPlayer?.stop()
         audioPlayer = nil
@@ -199,7 +231,6 @@ public final class MirrorSession: ObservableObject {
             Task.detached { try? await adb.run(["forward", "--remove", "tcp:\(port)"], serial: serial) }
         }
         forwardPort = nil
-        if case .failed = phase {} else { phase = .ended }
     }
 
     private func streamEnded() {
@@ -209,10 +240,8 @@ public final class MirrorSession: ObservableObject {
 
     private func serverExited(_ status: Int32) {
         guard !stopping, phase != .idle else { return }
-        if case .connecting = phase {
-            let detail = serverLog.split(separator: "\n").last(where: { $0.contains("ERROR") || $0.contains("Exception") }).map(String.init)
-            fail("Le module de capture s'est arrêté (code \(status)).", detail: detail)
-        }
+        // Pendant la connexion, `openSockets` détecte l'arrêt et `start` décide (relance sans son ou échec).
+        if phase == .running { fail("Le module de capture s'est arrêté (code \(status)).") }
     }
 
     private func fail(_ message: String, detail: String? = nil) {
@@ -245,11 +274,19 @@ public final class MirrorSession: ObservableObject {
 }
 
 public enum SessionError: LocalizedError {
-    case serverMissing, timeout
+    case serverMissing, timeout, serverStopped
     public var errorDescription: String? {
         switch self {
         case .serverMissing: return "Le module téléphone est absent de l'application (réinstalle KevMiroir)."
+        case .serverStopped: return "Le module de capture s'est arrêté sur le téléphone."
         case .timeout: return "Le téléphone ne répond pas. Vérifie qu'il est déverrouillé et que le débogage USB est autorisé."
         }
     }
+}
+
+/// Permet de demander « le serveur tourne-t-il encore ? » depuis le thread de connexion.
+private final class ProcessBox: @unchecked Sendable {
+    private let process: Process?
+    init(_ p: Process?) { process = p }
+    var isRunning: Bool { process?.isRunning ?? false }
 }
