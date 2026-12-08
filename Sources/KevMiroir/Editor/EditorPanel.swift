@@ -1,3 +1,4 @@
+import MiroirMac
 import MiroirCore
 import SwiftUI
 
@@ -41,7 +42,7 @@ struct EditorPanel: View {
                 }
 
                 if !profile.conflictingKeys.isEmpty {
-                    Label("Touche utilisée deux fois : \(profile.conflictingKeys.sorted().map(\.shortLabel).joined(separator: ", "))",
+                    Label("Touche utilisée deux fois : \(profile.conflictingKeys.sorted().map(KeyboardLayout.label).joined(separator: ", "))",
                           systemImage: "exclamationmark.triangle.fill")
                         .font(Theme.body(12, weight: .semibold)).foregroundStyle(Theme.warning)
                 }
@@ -118,7 +119,7 @@ private struct SelectedControlEditor: View {
             Button {
                 controller.waitingForKey = capture
             } label: {
-                Text(controller.waitingForKey == capture ? "Appuie sur une touche…" : (key?.shortLabel ?? "Choisir"))
+                Text(controller.waitingForKey == capture ? "Appuie sur une touche…" : (key.map(KeyboardLayout.label) ?? "Choisir"))
                     .font(Theme.mono(11))
             }
             .buttonStyle(ChipButtonStyle(active: controller.waitingForKey == capture))

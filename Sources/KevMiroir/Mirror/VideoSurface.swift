@@ -18,6 +18,7 @@ struct VideoSurface: NSViewRepresentable {
     func updateNSView(_ view: SurfaceView, context: Context) {
         view.controller = controller
         view.setAiming(controller.isAiming && controller.mode == .game)
+        if let size = controller.videoSize { view.fitWindow(to: size) }
     }
 }
 
@@ -25,6 +26,7 @@ final class SurfaceView: NSView {
     weak var controller: MirrorController?
     private var aiming = false
     private var tracking: NSTrackingArea?
+    private var fittedSize: IntSize?
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
@@ -61,6 +63,25 @@ final class SurfaceView: NSView {
         let t = NSTrackingArea(rect: bounds, options: [.activeInKeyWindow, .mouseMoved, .inVisibleRect], owner: self)
         addTrackingArea(t)
         tracking = t
+    }
+
+    /// Donne à la fenêtre la forme de l'écran du téléphone (portrait ou paysage) : pas de bandes noires.
+    func fitWindow(to size: IntSize) {
+        guard size != fittedSize, size.width > 0, size.height > 0, let window,
+              !window.styleMask.contains(.fullScreen), let screen = window.screen ?? NSScreen.main else { return }
+        fittedSize = size
+        let aspect = CGFloat(size.width) / CGFloat(size.height)
+        let visible = screen.visibleFrame
+        let current = window.contentRect(forFrameRect: window.frame)
+        // On garde la plus grande dimension actuelle, bornée à 90 % de l'écran.
+        var height = min(max(current.height, current.width / aspect), visible.height * 0.9)
+        var width = height * aspect
+        if width > visible.width * 0.9 { width = visible.width * 0.9; height = width / aspect }
+        let content = NSRect(x: 0, y: 0, width: width.rounded(), height: height.rounded())
+        var frame = window.frameRect(forContentRect: content)
+        frame.origin = NSPoint(x: visible.midX - frame.width / 2, y: visible.midY - frame.height / 2)
+        window.contentAspectRatio = NSSize(width: size.width, height: size.height)
+        window.setFrame(frame, display: true, animate: true)
     }
 
     @objc private func lostFocus() {
