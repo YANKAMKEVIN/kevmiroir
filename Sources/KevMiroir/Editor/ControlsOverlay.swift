@@ -1,3 +1,4 @@
+import MiroirMac
 import MiroirCore
 import SwiftUI
 
@@ -50,9 +51,9 @@ private struct ControlBadge: View {
     var body: some View {
         switch control.kind {
         case let .tap(key, _):
-            pill(waitingFor(.single(control.id)) ? "?" : key.shortLabel, icon: key.isMouse ? "computermouse.fill" : nil)
+            pill(waitingFor(.single(control.id)) ? "?" : KeyboardLayout.label(key), icon: key.isMouse ? "computermouse.fill" : nil)
         case let .swipe(key, from, to, _):
-            pill(waitingFor(.single(control.id)) ? "?" : key.shortLabel, icon: "hand.draw.fill")
+            pill(waitingFor(.single(control.id)) ? "?" : KeyboardLayout.label(key), icon: "hand.draw.fill")
                 .overlay(alignment: .center) {
                     let dx = (to.x - from.x) * letterbox.content.width, dy = (to.y - from.y) * letterbox.content.height
                     Image(systemName: "arrow.right").font(.system(size: 11, weight: .black)).foregroundStyle(Theme.cyan)
@@ -74,7 +75,7 @@ private struct ControlBadge: View {
                 Circle().strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])).foregroundStyle(selected ? Theme.coral : .white.opacity(0.7))
                     .frame(width: 64, height: 64)
                 Image(systemName: "scope").font(.system(size: 22, weight: .bold)).foregroundStyle(.white)
-                Text(waiting == .aimToggle ? "?" : (aimKey?.shortLabel ?? "—"))
+                Text(waiting == .aimToggle ? "?" : (aimKey.map(KeyboardLayout.label) ?? "—"))
                     .font(Theme.mono(10)).padding(.horizontal, 5).padding(.vertical, 2)
                     .background(Capsule().fill(Theme.violet)).offset(y: 40)
             }
@@ -84,7 +85,7 @@ private struct ControlBadge: View {
     private func waitingFor(_ c: MirrorController.KeyCapture) -> Bool { waiting == c }
 
     private func key(_ k: KeyID, slot: Int) -> some View {
-        Text(waitingFor(.joystick(control.id, slot: slot)) ? "?" : k.shortLabel)
+        Text(waitingFor(.joystick(control.id, slot: slot)) ? "?" : KeyboardLayout.label(k))
             .font(Theme.mono(11)).foregroundStyle(.white)
             .frame(minWidth: 22, minHeight: 22)
             .background(Circle().fill(Theme.surfaceHigh.opacity(0.95)))

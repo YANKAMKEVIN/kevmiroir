@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import MiroirCore
 import MiroirMac
 import SwiftUI
@@ -12,12 +13,16 @@ struct VideoSurface: NSViewRepresentable {
         let v = SurfaceView()
         v.controller = controller
         v.attach(layer: session.renderer.layer)
+        // SwiftUI ne rappelle pas `updateNSView` quand seules des propriétés publiées du contrôleur
+        // changent (mêmes références) : la vue suit donc elle-même la taille vidéo.
+        v.followVideoSize(of: controller)
         return v
     }
 
     func updateNSView(_ view: SurfaceView, context: Context) {
         view.controller = controller
         view.setAiming(controller.isAiming && controller.mode == .game)
+        if let size = controller.videoSize { view.fitWindow(to: size) }
     }
 }
 
@@ -25,6 +30,16 @@ final class SurfaceView: NSView {
     weak var controller: MirrorController?
     private var aiming = false
     private var tracking: NSTrackingArea?
+    private var fittedSize: IntSize?
+    private var pendingSize: IntSize?
+    private var sizeSubscription: AnyCancellable?
+
+    func followVideoSize(of controller: MirrorController) {
+        sizeSubscription = controller.$videoSize
+            .compactMap { $0 }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] size in self?.fitWindow(to: size) }
+    }
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
@@ -44,6 +59,7 @@ final class SurfaceView: NSView {
         window?.acceptsMouseMovedEvents = true
         NotificationCenter.default.addObserver(self, selector: #selector(lostFocus), name: NSWindow.didResignKeyNotification, object: window)
         controller?.viewResized(bounds.size)
+        if let pendingSize { fitWindow(to: pendingSize) }
     }
 
     override func setFrameSize(_ newSize: NSSize) {
@@ -61,6 +77,27 @@ final class SurfaceView: NSView {
         let t = NSTrackingArea(rect: bounds, options: [.activeInKeyWindow, .mouseMoved, .inVisibleRect], owner: self)
         addTrackingArea(t)
         tracking = t
+    }
+
+    /// Donne à la fenêtre la forme de l'écran du téléphone (portrait ou paysage) : pas de bandes noires.
+    func fitWindow(to size: IntSize) {
+        guard size != fittedSize, size.width > 0, size.height > 0 else { return }
+        guard let window else { pendingSize = size; return }
+        guard !window.styleMask.contains(.fullScreen), let screen = window.screen ?? NSScreen.main else { return }
+        pendingSize = nil
+        fittedSize = size
+        let aspect = CGFloat(size.width) / CGFloat(size.height)
+        let visible = screen.visibleFrame
+        let current = window.contentRect(forFrameRect: window.frame)
+        // Portrait : presque toute la hauteur de l'écran. Paysage : on garde au moins la largeur actuelle.
+        var height = aspect < 1 ? visible.height * 0.9 : min(max(current.width, visible.width * 0.7) / aspect, visible.height * 0.9)
+        var width = height * aspect
+        if width > visible.width * 0.9 { width = visible.width * 0.9; height = width / aspect }
+        let content = NSRect(x: 0, y: 0, width: width.rounded(), height: height.rounded())
+        var frame = window.frameRect(forContentRect: content)
+        frame.origin = NSPoint(x: visible.midX - frame.width / 2, y: visible.midY - frame.height / 2)
+        window.contentAspectRatio = NSSize(width: size.width, height: size.height)
+        window.setFrame(frame, display: true, animate: true)
     }
 
     @objc private func lostFocus() {

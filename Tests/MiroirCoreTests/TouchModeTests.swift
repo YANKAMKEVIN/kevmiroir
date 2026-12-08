@@ -62,3 +62,28 @@ final class TouchModeTests: XCTestCase {
         XCTAssertTrue(TouchModeTranslator.key(KeyID("MetaLeft"), down: true, text: nil, modifiers: []).isEmpty)
     }
 }
+
+final class KeyLabelTests: XCTestCase {
+    func testAZERTYLettersComeFromLayout() {
+        let azerty: [String: String] = ["KeyQ": "a", "KeyW": "z", "KeyA": "q", "KeyM": ",", "Semicolon": "m"]
+        let lookup: (KeyID) -> String? = { azerty[$0.rawValue] }
+        XCTAssertEqual(KeyID("KeyW").label(layoutCharacter: lookup), "Z")
+        XCTAssertEqual(KeyID("KeyA").label(layoutCharacter: lookup), "Q")
+        XCTAssertEqual(KeyID("Semicolon").label(layoutCharacter: lookup), "M")
+        XCTAssertEqual(KeyID("Digit1").label(layoutCharacter: { _ in "&" }), "1", "les chiffres gardent leur numéro")
+        XCTAssertEqual(KeyID.space.label(layoutCharacter: { _ in " " }), "Espace")
+        XCTAssertEqual(KeyID("KeyD").label(layoutCharacter: { _ in nil }), "D", "repli sans disposition")
+        XCTAssertEqual(KeyID("KeyD").label(layoutCharacter: { _ in "\u{10}" }), "D", "caractère de contrôle ignoré")
+    }
+
+    func testMacKeyCodeRoundTrip() {
+        for (code, key) in MacKeyCodes.table { XCTAssertEqual(MacKeyCodes.macKeyCode(for: key), code) }
+        XCTAssertNil(MacKeyCodes.macKeyCode(for: .mouseLeft))
+    }
+
+    func testFriendlyModelNames() {
+        XCTAssertEqual(ADBDevice.friendlyName(forModel: "SM-S921B"), "Galaxy S24")
+        XCTAssertEqual(ADBDevice.friendlyName(forModel: "SM_A175F"), "Galaxy A17")
+        XCTAssertNil(ADBDevice.friendlyName(forModel: "sdk_gphone64_arm64"))
+    }
+}

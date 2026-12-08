@@ -267,9 +267,7 @@ public final class MirrorSession: ObservableObject {
     }
 
     static func friendlyName(_ raw: String, fallback: String) -> String {
-        let model = raw.replacingOccurrences(of: "-", with: "_")
-        let parsed = ADBDevicesParser.parse("x device model:\(model)\n").first?.displayName
-        return parsed.flatMap { $0 == "x" ? nil : $0 } ?? fallback
+        ADBDevice.friendlyName(forModel: raw) ?? fallback
     }
 }
 

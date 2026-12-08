@@ -36,7 +36,7 @@ private struct SessionView: View {
             }
             statusLayer
             VStack {
-                if hudVisible || controller.mode == .edit { TopBar(session: session, controller: controller).transition(.move(edge: .top).combined(with: .opacity)) }
+                if hudVisible { TopBar(session: session, controller: controller).transition(.move(edge: .top).combined(with: .opacity)) }
                 Spacer()
                 if controller.mode == .game && controller.showHelp { GameHint(controller: controller) }
             }
@@ -130,9 +130,11 @@ private struct GameHint: View {
     var body: some View {
         HStack(spacing: 10) {
             Image(systemName: "gamecontroller.fill").foregroundStyle(Theme.accent)
-            Text(controller.isAiming ? "Visée active — \(controller.profile?.aimToggleKey?.shortLabel ?? "") pour libérer la souris"
-                                     : "Mode jeu : \(controller.profile?.name ?? "")\(controller.profile?.aimToggleKey.map { " · \($0.shortLabel) = visée souris" } ?? "") · ⌘G tactile")
+            Text(controller.isAiming ? "Visée active · \(controller.profile?.aimToggleKey.map(KeyboardLayout.label) ?? "") pour libérer"
+                                     : "Mode jeu · ⌘G tactile · ⌘E touches")
                 .font(Theme.body(12, weight: .medium))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             Button { controller.showHelp = false } label: { Image(systemName: "xmark") }.buttonStyle(.plain).foregroundStyle(Theme.textTertiary)
         }
         .padding(.horizontal, 14).padding(.vertical, 8)

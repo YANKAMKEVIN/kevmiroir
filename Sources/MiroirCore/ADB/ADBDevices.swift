@@ -28,6 +28,11 @@ public struct ADBDevice: Identifiable, Hashable, Sendable {
 
     public var isReady: Bool { state == .device }
 
+    /// Nom commercial d'un modèle connu (« SM-S921B » ou « SM_S921B » → « Galaxy S24 »).
+    public static func friendlyName(forModel model: String) -> String? {
+        friendlyNames[model.replacingOccurrences(of: "-", with: "_")]
+    }
+
     static let friendlyNames: [String: String] = [
         "SM_S921B": "Galaxy S24", "SM_S921U": "Galaxy S24", "SM_S926B": "Galaxy S24+", "SM_S928B": "Galaxy S24 Ultra",
         "SM_A175F": "Galaxy A17", "SM_A176B": "Galaxy A17 5G", "SM_A175B": "Galaxy A17",

@@ -1,3 +1,5 @@
+import Foundation
+
 /// Identifiant stable d'une touche physique ou d'un bouton de souris, indépendant de la
 /// disposition clavier (AZERTY/QWERTY) — même convention que `KeyboardEvent.code` du web.
 /// C'est ce qui est enregistré dans les profils de jeu.
@@ -17,6 +19,20 @@ public struct KeyID: RawRepresentable, Hashable, Codable, Sendable, Comparable, 
     public static let shiftLeft = KeyID("ShiftLeft")
 
     public var isMouse: Bool { rawValue.hasPrefix("Mouse") }
+
+    /// Touches dont le caractère dépend de la disposition clavier (AZERTY : KeyQ physique = « A »).
+    public var isLayoutDependent: Bool {
+        rawValue.hasPrefix("Key") || ["Minus", "Equal", "BracketLeft", "BracketRight", "Backslash", "Semicolon",
+                                      "Quote", "Comma", "Period", "Slash", "Backquote", "IntlBackslash"].contains(rawValue)
+    }
+
+    /// Libellé adapté à la disposition de l'utilisateur : `layoutCharacter` renvoie le caractère
+    /// que produit la touche physique (fourni par le système sur Mac).
+    public func label(layoutCharacter: (KeyID) -> String?) -> String {
+        guard isLayoutDependent, let c = layoutCharacter(self)?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !c.isEmpty, c.unicodeScalars.allSatisfy({ $0.value >= 0x21 }) else { return shortLabel }
+        return c.uppercased()
+    }
 
     /// Libellé court affiché sur les pastilles de l'éditeur (adapté au clavier français).
     public var shortLabel: String {
@@ -78,6 +94,11 @@ public enum MacKeyCodes {
     }()
 
     public static func keyID(forMacKeyCode code: UInt16) -> KeyID? { table[code] }
+
+    private static let reverse: [KeyID: UInt16] = Dictionary(uniqueKeysWithValues: table.map { ($1, $0) })
+
+    /// Code macOS de la touche physique (pour demander au système ce qu'elle affiche).
+    public static func macKeyCode(for key: KeyID) -> UInt16? { reverse[key] }
 
     /// KeyID → code Android, pour le mode « clavier » (taper du texte, menus).
     public static func androidKeycode(for key: KeyID) -> AndroidKeycode? {
