@@ -63,7 +63,11 @@ func run() async -> Report {
         }
         report.secondsToFirstFrame = Date().timeIntervalSince(start)
         report.deviceName = session.deviceName
-        guard let size = session.videoSize else { report.error = "Taille vidéo inconnue"; return report }
+        // La taille arrive par le fil vidéo puis passe sur le MainActor : elle peut suivre la
+        // première image de quelques millisecondes.
+        let sizeDeadline = Date().addingTimeInterval(3)
+        while session.videoSize == nil, Date() < sizeDeadline { try await Task.sleep(nanoseconds: 20_000_000) }
+        guard let size = session.videoSize else { report.error = "Taille vidéo inconnue"; session.stop(); return report }
         report.videoSize = size.description
 
         // Toucher au centre, appui Accueil, puis texte : vérifie que le canal de contrôle accepte tout.
@@ -130,7 +134,7 @@ func screencap(_ adb: ADBClient, _ serial: String, _ name: String, _ report: ino
     try await adb.run(["shell", "screencap", "-p", remote], serial: serial)
     let local = (dir as NSString).appendingPathComponent("\(name).png")
     try await adb.run(["pull", remote, local], serial: serial)
-    try? await adb.run(["shell", "rm", remote], serial: serial)
+    _ = try? await adb.run(["shell", "rm", remote], serial: serial)
     report.screenshots.append(local)
 }
 
