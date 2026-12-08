@@ -71,9 +71,32 @@ public struct TouchModeTranslator: Sendable {
 
     /// Mode « clavier du jeu » : chaque touche part comme une vraie touche Android (appui + relâchement),
     /// sans passer par la saisie de texte — c'est ce qu'attendent les jeux qui gèrent le clavier.
-    public static func gameKey(_ key: KeyID, down: Bool, modifiers: AndroidMetaState) -> [ControlMessage] {
-        guard let code = MacKeyCodes.androidKeycode(for: key) else { return [] }
+    ///
+    /// `layoutCharacter` est le caractère que la touche produit sur le clavier de l'utilisateur :
+    /// une lettre ou un chiffre part selon ce qui est gravé (AZERTY : la touche « M » envoie M),
+    /// sauf les touches de déplacement WASD, gardées à leur place physique (ZQSD en AZERTY).
+    public static func gameKey(_ key: KeyID, down: Bool, modifiers: AndroidMetaState,
+                               layoutCharacter: String? = nil) -> [ControlMessage] {
+        guard let code = gameKeycode(for: key, layoutCharacter: layoutCharacter) else { return [] }
         return [.injectKeycode(action: down ? .down : .up, keycode: code, metaState: modifiers)]
+    }
+
+    /// Touches gardées à leur position physique, quelle que soit la disposition (déplacements).
+    public static let positionalGameKeys: Set<KeyID> = [KeyID("KeyW"), KeyID("KeyA"), KeyID("KeyS"), KeyID("KeyD")]
+
+    private static let punctuation: [Character: AndroidKeycode] = [
+        ",": .comma, ".": .period, ";": .semicolon, "/": .slash, "'": .apostrophe, "-": .minus,
+        "=": .equals, "[": .leftBracket, "]": .rightBracket, "\\": .backslash, "`": .grave,
+    ]
+
+    public static func gameKeycode(for key: KeyID, layoutCharacter: String?) -> AndroidKeycode? {
+        if key.isLayoutDependent, !positionalGameKeys.contains(key),
+           let c = layoutCharacter?.trimmingCharacters(in: .whitespacesAndNewlines), c.count == 1, let ch = c.first {
+            if let letter = AndroidKeycode.letter(ch), ch.isASCII { return letter }
+            if let d = ch.wholeNumberValue, ch.isASCII, let digit = AndroidKeycode.digit(d) { return digit }
+            if let sign = punctuation[ch] { return sign }
+        }
+        return MacKeyCodes.androidKeycode(for: key)
     }
 
     public mutating func cancel() -> [ControlMessage] {

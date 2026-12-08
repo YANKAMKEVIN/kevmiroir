@@ -101,3 +101,56 @@ final class KeyLabelTests: XCTestCase {
         XCTAssertNil(ADBDevice.friendlyName(forModel: "sdk_gphone64_arm64"))
     }
 }
+
+final class GameKeyLayoutTests: XCTestCase {
+    private func code(_ key: String, _ char: String?) -> AndroidKeycode? {
+        TouchModeTranslator.gameKeycode(for: KeyID(key), layoutCharacter: char)
+    }
+
+    func testAzertyLettersFollowWhatIsPrinted() {
+        // AZERTY : la touche « M » est à la place du point-virgule QWERTY.
+        XCTAssertEqual(code("Semicolon", "m"), .letter("M"))
+        XCTAssertEqual(code("KeyQ", "a"), .letter("A"))
+        XCTAssertEqual(code("KeyM", ","), .comma, "la virgule AZERTY envoie une virgule")
+        XCTAssertEqual(code("Comma", ";"), .semicolon)
+    }
+
+    func testMovementKeysStayPhysical() {
+        // ZQSD sur AZERTY = WASD physiques : le jeu doit recevoir W/A/S/D.
+        XCTAssertEqual(code("KeyW", "z"), .letter("W"))
+        XCTAssertEqual(code("KeyA", "q"), .letter("A"))
+        XCTAssertEqual(code("KeyS", "s"), .letter("S"))
+        XCTAssertEqual(code("KeyD", "d"), .letter("D"))
+    }
+
+    func testFallbacks() {
+        XCTAssertEqual(code("KeyE", nil), .letter("E"), "sans disposition connue : position QWERTY")
+        XCTAssertEqual(code("Digit1", "&"), .digit(1), "rangée des chiffres AZERTY")
+        XCTAssertEqual(code("KeyE", "é"), .letter("E"), "caractère non ASCII ignoré")
+        XCTAssertEqual(code("Escape", nil), .escape)
+        XCTAssertEqual(code("ArrowLeft", nil), .dpadLeft)
+        XCTAssertEqual(TouchModeTranslator.gameKey(KeyID("Semicolon"), down: true, modifiers: [], layoutCharacter: "m"),
+                       [.injectKeycode(action: .down, keycode: .letter("M")!)])
+    }
+}
+
+final class KeyPressTrackerTests: XCTestCase {
+    func testReleasesEverythingStillHeld() {
+        var t = KeyPressTracker()
+        t.observe([.injectKeycode(action: .down, keycode: .dpadLeft)])
+        t.observe([.injectKeycode(action: .down, keycode: .shiftLeft), .injectText("x")])
+        t.observe([.injectKeycode(action: .down, keycode: .dpadLeft)]) // répétition : une seule fois
+        XCTAssertEqual(t.heldKeycodes, [.dpadLeft, .shiftLeft])
+        XCTAssertEqual(t.releaseAll(), [.injectKeycode(action: .up, keycode: .shiftLeft),
+                                        .injectKeycode(action: .up, keycode: .dpadLeft)])
+        XCTAssertTrue(t.isEmpty)
+        XCTAssertEqual(t.releaseAll(), [])
+    }
+
+    func testReleasedKeysAreForgotten() {
+        var t = KeyPressTracker()
+        t.observe([.injectKeycode(action: .down, keycode: .escape), .injectKeycode(action: .up, keycode: .escape)])
+        XCTAssertTrue(t.isEmpty)
+        XCTAssertEqual(t.releaseAll(), [])
+    }
+}

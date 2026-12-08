@@ -86,17 +86,24 @@ func run() async -> Report {
                       .injectKeycode(action: .down, keycode: .home), .injectKeycode(action: .up, keycode: .home)]) }
 
         // Option : lancer un jeu puis lui envoyer de vraies touches (ex. Pokemake).
-        if let pkg = argument("--start-app") {
-            session.send(.startApp(name: pkg))
-            report.appStarted = pkg
-            try await Task.sleep(nanoseconds: UInt64((Double(argument("--app-wait") ?? "12") ?? 12) * 1e9))
+        // --keys marche aussi sans --start-app : les touches vont à l'appli déjà au premier plan.
+        let startApp = argument("--start-app")
+        if startApp != nil || argument("--keys") != nil {
+            if let pkg = startApp {
+                session.send(.startApp(name: pkg))
+                report.appStarted = pkg
+                try await Task.sleep(nanoseconds: UInt64((Double(argument("--app-wait") ?? "12") ?? 12) * 1e9))
+            }
             try await screencap(adb, device.serial, "avant-touches", &report)
             for item in (argument("--keys") ?? "").split(separator: ",") {
                 let parts = item.split(separator: ":")
                 let key = KeyID(String(parts[0]))
                 let ms = parts.count > 1 ? (UInt64(parts[1]) ?? 150) : 150
                 let down = TouchModeTranslator.gameKey(key, down: true, modifiers: [])
-                guard !down.isEmpty else { continue }
+                guard !down.isEmpty else {
+                    FileHandle.standardError.write(Data("touche inconnue ignorée : \(key.rawValue)\n".utf8))
+                    continue
+                }
                 session.send(down)
                 try await Task.sleep(nanoseconds: ms * 1_000_000)
                 session.send(TouchModeTranslator.gameKey(key, down: false, modifiers: []))
@@ -110,20 +117,23 @@ func run() async -> Report {
         // et on mesure l'arrivée de l'image modifiée.
         if let n = argument("--reaction").flatMap(Int.init), n > 0 {
             let key = KeyID(argument("--reaction-key") ?? "Escape")
-            final class Box: @unchecked Sendable { var probe = ReactionProbe(); var got: Double?; let lock = NSLock() }
+            final class Box: @unchecked Sendable {
+                var probe = ReactionProbe(); var got: Double?; let lock = NSLock()
+                func withLock<T>(_ body: (Box) -> T) -> T { lock.lock(); defer { lock.unlock() }; return body(self) }
+            }
             let box = Box()
             session.renderer.onPacket = { bytes, t in
-                box.lock.lock(); defer { box.lock.unlock() }
-                if let d = box.probe.frame(bytes: bytes, at: t) { box.got = d }
+                box.withLock { b in if let d = b.probe.frame(bytes: bytes, at: t) { b.got = d } }
             }
             try await Task.sleep(nanoseconds: 1_500_000_000)
             for _ in 0..<(n * 2) {
-                box.lock.lock(); box.got = nil; box.probe.arm(at: CACurrentMediaTime()); box.lock.unlock()
+                let armedAt = CACurrentMediaTime()
+                box.withLock { b in b.got = nil; b.probe.arm(at: armedAt) }
                 session.send(TouchModeTranslator.gameKey(key, down: true, modifiers: []))
                 try await Task.sleep(nanoseconds: 60_000_000)
                 session.send(TouchModeTranslator.gameKey(key, down: false, modifiers: []))
                 try await Task.sleep(nanoseconds: 1_400_000_000)
-                box.lock.lock(); let d = box.got; box.lock.unlock()
+                let d = box.withLock { $0.got }
                 if let d { report.reactionSamplesMs.append(Int((d * 1000).rounded())) }
             }
             session.renderer.onPacket = nil
