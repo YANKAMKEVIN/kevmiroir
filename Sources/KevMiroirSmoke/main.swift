@@ -110,20 +110,23 @@ func run() async -> Report {
         // et on mesure l'arrivée de l'image modifiée.
         if let n = argument("--reaction").flatMap(Int.init), n > 0 {
             let key = KeyID(argument("--reaction-key") ?? "Escape")
-            final class Box: @unchecked Sendable { var probe = ReactionProbe(); var got: Double?; let lock = NSLock() }
+            final class Box: @unchecked Sendable {
+                var probe = ReactionProbe(); var got: Double?; let lock = NSLock()
+                func withLock<T>(_ body: (Box) -> T) -> T { lock.lock(); defer { lock.unlock() }; return body(self) }
+            }
             let box = Box()
             session.renderer.onPacket = { bytes, t in
-                box.lock.lock(); defer { box.lock.unlock() }
-                if let d = box.probe.frame(bytes: bytes, at: t) { box.got = d }
+                box.withLock { b in if let d = b.probe.frame(bytes: bytes, at: t) { b.got = d } }
             }
             try await Task.sleep(nanoseconds: 1_500_000_000)
             for _ in 0..<(n * 2) {
-                box.lock.lock(); box.got = nil; box.probe.arm(at: CACurrentMediaTime()); box.lock.unlock()
+                let armedAt = CACurrentMediaTime()
+                box.withLock { b in b.got = nil; b.probe.arm(at: armedAt) }
                 session.send(TouchModeTranslator.gameKey(key, down: true, modifiers: []))
                 try await Task.sleep(nanoseconds: 60_000_000)
                 session.send(TouchModeTranslator.gameKey(key, down: false, modifiers: []))
                 try await Task.sleep(nanoseconds: 1_400_000_000)
-                box.lock.lock(); let d = box.got; box.lock.unlock()
+                let d = box.withLock { $0.got }
                 if let d { report.reactionSamplesMs.append(Int((d * 1000).rounded())) }
             }
             session.renderer.onPacket = nil
