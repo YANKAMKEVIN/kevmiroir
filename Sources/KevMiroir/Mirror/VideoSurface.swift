@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import MiroirCore
 import MiroirMac
 import SwiftUI
@@ -12,6 +13,9 @@ struct VideoSurface: NSViewRepresentable {
         let v = SurfaceView()
         v.controller = controller
         v.attach(layer: session.renderer.layer)
+        // SwiftUI ne rappelle pas `updateNSView` quand seules des propriétés publiées du contrôleur
+        // changent (mêmes références) : la vue suit donc elle-même la taille vidéo.
+        v.followVideoSize(of: controller)
         return v
     }
 
@@ -27,6 +31,15 @@ final class SurfaceView: NSView {
     private var aiming = false
     private var tracking: NSTrackingArea?
     private var fittedSize: IntSize?
+    private var pendingSize: IntSize?
+    private var sizeSubscription: AnyCancellable?
+
+    func followVideoSize(of controller: MirrorController) {
+        sizeSubscription = controller.$videoSize
+            .compactMap { $0 }
+            .receive(on: DispatchQueue.main)
+            .sink { [weak self] size in self?.fitWindow(to: size) }
+    }
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
@@ -46,6 +59,7 @@ final class SurfaceView: NSView {
         window?.acceptsMouseMovedEvents = true
         NotificationCenter.default.addObserver(self, selector: #selector(lostFocus), name: NSWindow.didResignKeyNotification, object: window)
         controller?.viewResized(bounds.size)
+        if let pendingSize { fitWindow(to: pendingSize) }
     }
 
     override func setFrameSize(_ newSize: NSSize) {
@@ -67,8 +81,10 @@ final class SurfaceView: NSView {
 
     /// Donne à la fenêtre la forme de l'écran du téléphone (portrait ou paysage) : pas de bandes noires.
     func fitWindow(to size: IntSize) {
-        guard size != fittedSize, size.width > 0, size.height > 0, let window,
-              !window.styleMask.contains(.fullScreen), let screen = window.screen ?? NSScreen.main else { return }
+        guard size != fittedSize, size.width > 0, size.height > 0 else { return }
+        guard let window else { pendingSize = size; return }
+        guard !window.styleMask.contains(.fullScreen), let screen = window.screen ?? NSScreen.main else { return }
+        pendingSize = nil
         fittedSize = size
         let aspect = CGFloat(size.width) / CGFloat(size.height)
         let visible = screen.visibleFrame
