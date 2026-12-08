@@ -69,6 +69,13 @@ public struct TouchModeTranslator: Sendable {
         return [.injectKeycode(action: down ? .down : .up, keycode: code, metaState: modifiers)]
     }
 
+    /// Mode « clavier du jeu » : chaque touche part comme une vraie touche Android (appui + relâchement),
+    /// sans passer par la saisie de texte — c'est ce qu'attendent les jeux qui gèrent le clavier.
+    public static func gameKey(_ key: KeyID, down: Bool, modifiers: AndroidMetaState) -> [ControlMessage] {
+        guard let code = MacKeyCodes.androidKeycode(for: key) else { return [] }
+        return [.injectKeycode(action: down ? .down : .up, keycode: code, metaState: modifiers)]
+    }
+
     public mutating func cancel() -> [ControlMessage] {
         guard dragging, let pos = lastPosition else { dragging = false; return [] }
         dragging = false

@@ -15,6 +15,8 @@ public final class VideoRenderer: @unchecked Sendable {
     public private(set) var framesDropped = 0
     /// Appelé à chaque image affichée (sur le thread vidéo) — sert au compteur d'i/s.
     public var onFrame: (@Sendable () -> Void)?
+    /// Chaque paquet vidéo reçu (taille en octets, heure CACurrentMediaTime) — mesures de réactivité.
+    public var onPacket: (@Sendable (Int, Double) -> Void)?
 
     public init(codec: NALCodec) {
         assembler = VideoPacketAssembler(codec: codec)
@@ -41,6 +43,7 @@ public final class VideoRenderer: @unchecked Sendable {
         case let .config(data):
             assembler.config(data)
         case let .frame(packet):
+            onPacket?(packet.data.count, CACurrentMediaTime())
             guard let out = assembler.frame(packet) else { framesDropped += 1; return }
             if let ps = out.newParameterSets {
                 format = makeFormat(ps)

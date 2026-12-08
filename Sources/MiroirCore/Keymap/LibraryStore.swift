@@ -9,11 +9,42 @@ public struct Library: Equatable, Codable, Sendable {
     public var version: Int = Library.currentVersion
     public var preset: QualityPreset = .balanced
     public var settings: StreamSettings = QualityPreset.balanced.settings
-    public var profiles: [GameProfile] = GameProfile.starters
+    public var profiles: [GameProfile] = GameProfile.seeded + GameProfile.starters
     public var activeProfileID: UUID?
     public var lastDeviceSerial: String?
+    /// Profils fournis déjà proposés une fois (pour ne pas recréer un profil que l'utilisateur a supprimé).
+    public var seededProfileIDs: [UUID] = GameProfile.seeded.map(\.id)
 
     public init() {}
+
+    private enum CodingKeys: String, CodingKey {
+        case format, version, preset, settings, profiles, activeProfileID, lastDeviceSerial, seededProfileIDs
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        format = try c.decodeIfPresent(String.self, forKey: .format) ?? Library.formatTag
+        version = try c.decodeIfPresent(Int.self, forKey: .version) ?? Library.currentVersion
+        preset = try c.decodeIfPresent(QualityPreset.self, forKey: .preset) ?? .balanced
+        settings = try c.decodeIfPresent(StreamSettings.self, forKey: .settings) ?? preset.settings
+        profiles = try c.decodeIfPresent([GameProfile].self, forKey: .profiles) ?? GameProfile.starters
+        activeProfileID = try c.decodeIfPresent(UUID.self, forKey: .activeProfileID)
+        lastDeviceSerial = try c.decodeIfPresent(String.self, forKey: .lastDeviceSerial)
+        // Absent = sauvegarde d'avant l'ajout des profils fournis : rien n'a encore été proposé.
+        seededProfileIDs = try c.decodeIfPresent([UUID].self, forKey: .seededProfileIDs) ?? []
+    }
+
+    /// Ajoute les profils fournis jamais proposés. Rend vrai si la bibliothèque a changé.
+    @discardableResult
+    public mutating func addNewSeededProfiles() -> Bool {
+        var changed = false
+        for p in GameProfile.seeded where !seededProfileIDs.contains(p.id) {
+            if !profiles.contains(where: { $0.id == p.id }) { profiles.insert(p, at: 0) }
+            seededProfileIDs.append(p.id)
+            changed = true
+        }
+        return changed
+    }
 
     public var activeProfile: GameProfile? {
         guard let id = activeProfileID else { return nil }
@@ -93,6 +124,7 @@ public struct LibraryStore: Sendable {
             struct V0: Decodable { var profiles: [GameProfile] }
             var lib = Library()
             lib.profiles = try JSONDecoder().decode(V0.self, from: data).profiles
+            lib.seededProfileIDs = []
             return (lib, 0)
         default:
             return (try JSONDecoder().decode(Library.self, from: data), version)

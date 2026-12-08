@@ -36,6 +36,7 @@ final class AppModel: ObservableObject {
         } catch {
             storeNotice = "Sauvegarde illisible : \(error.localizedDescription)"
         }
+        if lib.addNewSeededProfiles() { lib.activeProfileID = GameProfile.pokemakeID }
         if lib.activeProfileID == nil { lib.activeProfileID = lib.profiles.first?.id }
         library = lib
         selectedSerial = lib.lastDeviceSerial
