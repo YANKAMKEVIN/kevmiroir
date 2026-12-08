@@ -89,8 +89,8 @@ final class SurfaceView: NSView {
         let aspect = CGFloat(size.width) / CGFloat(size.height)
         let visible = screen.visibleFrame
         let current = window.contentRect(forFrameRect: window.frame)
-        // On garde la plus grande dimension actuelle, bornée à 90 % de l'écran.
-        var height = min(max(current.height, current.width / aspect), visible.height * 0.9)
+        // Portrait : presque toute la hauteur de l'écran. Paysage : on garde au moins la largeur actuelle.
+        var height = aspect < 1 ? visible.height * 0.9 : min(max(current.width, visible.width * 0.7) / aspect, visible.height * 0.9)
         var width = height * aspect
         if width > visible.width * 0.9 { width = visible.width * 0.9; height = width / aspect }
         let content = NSRect(x: 0, y: 0, width: width.rounded(), height: height.rounded())

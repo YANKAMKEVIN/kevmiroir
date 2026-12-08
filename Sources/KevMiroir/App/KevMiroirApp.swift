@@ -23,7 +23,7 @@ struct KevMiroirApp: App {
                 .environmentObject(model)
                 .preferredColorScheme(.dark)
         }
-        .windowStyle(.hiddenTitleBar)
+        .windowStyle(.titleBar)
         .defaultSize(width: 1280, height: 640)
         .commands {
             CommandMenu("Partie") {
