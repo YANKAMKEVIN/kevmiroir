@@ -26,6 +26,8 @@ private struct SessionView: View {
     @EnvironmentObject private var model: AppModel
     @State private var hudVisible = true
     @State private var hideTask: Task<Void, Never>?
+    @State private var hintVisible = true
+    @State private var hintTask: Task<Void, Never>?
 
     var body: some View {
         ZStack {
@@ -38,19 +40,25 @@ private struct SessionView: View {
             VStack {
                 if hudVisible { TopBar(session: session, controller: controller).transition(.move(edge: .top).combined(with: .opacity)) }
                 Spacer()
-                if controller.mode == .game && controller.showHelp { GameHint(controller: controller) }
+                if controller.mode == .game && controller.showHelp && (hintVisible || controller.isAiming) { GameHint(controller: controller) }
             }
             .padding(12)
             if controller.mode == .edit {
                 HStack { Spacer(); EditorPanel(controller: controller).padding(12) }
             }
         }
+        // En mode jeu, la barre ne réapparaît pas au survol : elle masquerait le haut du jeu.
+        // Elle reste accessible par ⌘G (mode tactile) et le menu « Partie ».
         .onContinuousHover { phase in
-            if case let .active(p) = phase, p.y < 70 { showHUD() }
+            if case let .active(p) = phase, p.y < 70, controller.mode != .game { showHUD() }
         }
-        .onAppear { showHUD() }
+        .onAppear { showHUD(); showHint() }
+        .onChange(of: controller.mode) { mode in
+            if mode == .game { hudVisible = false; hideTask?.cancel(); showHint() } else { showHUD() }
+        }
         .animation(.easeOut(duration: 0.2), value: hudVisible)
         .animation(.easeOut(duration: 0.2), value: controller.mode)
+        .animation(.easeOut(duration: 0.3), value: hintVisible)
     }
 
     @ViewBuilder private var statusLayer: some View {
@@ -65,6 +73,16 @@ private struct SessionView: View {
             Placeholder(title: "En attente de l'image…", message: "Déverrouille ton téléphone si l'écran est éteint.", spinner: true)
         default:
             EmptyView()
+        }
+    }
+
+    /// Le rappel « Mode jeu » s'efface tout seul pour ne pas couvrir le bas du jeu.
+    private func showHint() {
+        hintVisible = true
+        hintTask?.cancel()
+        hintTask = Task {
+            try? await Task.sleep(nanoseconds: 5_000_000_000)
+            if !Task.isCancelled { hintVisible = false }
         }
     }
 

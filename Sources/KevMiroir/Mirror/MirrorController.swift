@@ -24,6 +24,8 @@ final class MirrorController: ObservableObject {
     private(set) weak var session: MirrorSession?
     private var engine: KeymapEngine?
     private var touch: TouchModeTranslator?
+    /// Touches Android enfoncées, relâchées d'office quand la fenêtre perd le focus.
+    private var heldKeys = KeyPressTracker()
     private var viewSize: CGSize = .zero
     private var tickTimer: Timer?
     private var bag: Set<AnyCancellable> = []
@@ -110,6 +112,7 @@ final class MirrorController: ObservableObject {
     func releaseEverything() {
         if var e = engine { send(e.releaseAll()); engine = e }
         if var t = touch { send(t.cancel()); touch = t }
+        send(heldKeys.releaseAll())
         isAiming = false
     }
 
@@ -127,7 +130,8 @@ final class MirrorController: ObservableObject {
             return
         }
         if mode == .game, profile?.sendKeysToGame == true {
-            send(TouchModeTranslator.gameKey(key, down: down, modifiers: Self.meta(modifiers)))
+            send(TouchModeTranslator.gameKey(key, down: down, modifiers: Self.meta(modifiers),
+                                             layoutCharacter: KeyboardLayout.character(for: key)))
             return
         }
         send(TouchModeTranslator.key(key, down: down, text: text, modifiers: Self.meta(modifiers)))
@@ -177,10 +181,11 @@ final class MirrorController: ObservableObject {
 
     private func send(_ messages: [ControlMessage]) {
         guard !messages.isEmpty else { return }
+        heldKeys.observe(messages)
         session?.send(messages)
     }
 
-    private func send(_ message: ControlMessage) { session?.send(message) }
+    private func send(_ message: ControlMessage) { send([message]) }
 
     static func meta(_ f: NSEvent.ModifierFlags) -> AndroidMetaState {
         var m: AndroidMetaState = []
