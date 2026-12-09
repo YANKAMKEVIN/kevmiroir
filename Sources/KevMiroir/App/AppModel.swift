@@ -36,12 +36,15 @@ final class AppModel: ObservableObject {
         } catch {
             storeNotice = "Sauvegarde illisible : \(error.localizedDescription)"
         }
-        if lib.addNewSeededProfiles() { lib.activeProfileID = GameProfile.pokemakeID }
+        // Un nouveau profil fourni s'ajoute à la liste sans changer le profil choisi, et il est
+        // enregistré tout de suite (sinon il ne l'était qu'à la prochaine modification).
+        let seeded = lib.addNewSeededProfiles()
         if lib.activeProfileID == nil { lib.activeProfileID = lib.profiles.first?.id }
         library = lib
         selectedSerial = lib.lastDeviceSerial
         controller.onProfileEdited = { [weak self] profile in self?.updateProfile(profile) }
         $library.dropFirst().sink { [weak self] _ in self?.scheduleSave() }.store(in: &bag)
+        if seeded { scheduleSave() }
         startDeviceRefresh()
     }
 
