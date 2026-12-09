@@ -133,13 +133,40 @@ final class LibraryStoreTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(GameProfile.self, from: JSONEncoder().encode(p)), p)
     }
 
+    func testSoloLevelingAriseProfile() throws {
+        let p = GameProfile.soloLevelingArise
+        XCTAssertEqual(p.packageName, "com.netmarble.sololv")
+        XCTAssertFalse(p.sendKeysToGame)
+        guard case let .joystick(up, down, left, right, _, radius) = p.controls.first?.kind else {
+            return XCTFail("le déplacement doit être un joystick")
+        }
+        XCTAssertEqual([up, left, down, right].map(\.rawValue), ["KeyW", "KeyA", "KeyS", "KeyD"], "ZQSD en AZERTY")
+        XCTAssertGreaterThan(radius, 0)
+        XCTAssertEqual(try JSONDecoder().decode(GameProfile.self, from: JSONEncoder().encode(p)), p)
+    }
+
+    /// Tous les profils fournis : identifiants uniques, jouables, sans conflit de touches, tout dans l'écran.
+    func testEverySeededProfileIsConsistent() {
+        let seeded = GameProfile.seeded
+        XCTAssertEqual(Set(seeded.map(\.id)).count, seeded.count)
+        for p in seeded {
+            XCTAssertTrue(p.isPlayable, p.name)
+            XCTAssertTrue(p.conflictingKeys.isEmpty, "\(p.name) : \(p.conflictingKeys)")
+            for c in p.controls {
+                let a = c.kind.anchor
+                XCTAssertTrue((0...1).contains(a.x) && (0...1).contains(a.y), "\(p.name) / \(c.label ?? "?")")
+            }
+        }
+    }
+
     /// Une bibliothèque qui avait déjà reçu Pokemake reçoit Dragon Ball Legends, une seule fois.
     func testNewSeededProfileReachesExistingLibrary() {
         var lib = Library()
         lib.seededProfileIDs = [GameProfile.pokemakeID]
         lib.profiles = [GameProfile.pokemake]
         XCTAssertTrue(lib.addNewSeededProfiles())
-        XCTAssertEqual(lib.profiles.map(\.id), [GameProfile.dragonBallLegendsID, GameProfile.pokemakeID])
+        XCTAssertEqual(lib.profiles.map(\.id),
+                       [GameProfile.dragonBallLegendsID, GameProfile.soloLevelingAriseID, GameProfile.pokemakeID])
         XCTAssertFalse(lib.addNewSeededProfiles())
     }
 
