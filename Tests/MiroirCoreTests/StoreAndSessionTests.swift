@@ -116,6 +116,33 @@ final class LibraryStoreTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(GameProfile.self, from: JSONEncoder().encode(p)), p)
     }
 
+    func testDragonBallLegendsProfile() throws {
+        let p = GameProfile.dragonBallLegends
+        XCTAssertTrue(p.isPlayable)
+        XCTAssertFalse(p.sendKeysToGame, "le jeu ne lit pas le clavier : tout passe par des touchers")
+        XCTAssertEqual(p.packageName, "com.bandainamcoent.dblegends_ww")
+        XCTAssertTrue(p.conflictingKeys.isEmpty)
+        XCTAssertNil(p.aimControl)
+        for c in p.controls {
+            let a = c.kind.anchor
+            XCTAssertTrue((0...1).contains(a.x) && (0...1).contains(a.y), "\(c.label ?? "?") hors écran")
+        }
+        let cards = (1...4).compactMap { n in p.controls.first { $0.kind.keys == [KeyID("Digit\(n)")] } }
+        XCTAssertEqual(cards.count, 4)
+        XCTAssertEqual(cards.map(\.kind.anchor.x), cards.map(\.kind.anchor.x).sorted(), "cartes de gauche à droite")
+        XCTAssertEqual(try JSONDecoder().decode(GameProfile.self, from: JSONEncoder().encode(p)), p)
+    }
+
+    /// Une bibliothèque qui avait déjà reçu Pokemake reçoit Dragon Ball Legends, une seule fois.
+    func testNewSeededProfileReachesExistingLibrary() {
+        var lib = Library()
+        lib.seededProfileIDs = [GameProfile.pokemakeID]
+        lib.profiles = [GameProfile.pokemake]
+        XCTAssertTrue(lib.addNewSeededProfiles())
+        XCTAssertEqual(lib.profiles.map(\.id), [GameProfile.dragonBallLegendsID, GameProfile.pokemakeID])
+        XCTAssertFalse(lib.addNewSeededProfiles())
+    }
+
     func testEveryControlKindSurvivesJSON() throws {
         for starter in GameProfile.starters {
             let data = try JSONEncoder().encode(starter)

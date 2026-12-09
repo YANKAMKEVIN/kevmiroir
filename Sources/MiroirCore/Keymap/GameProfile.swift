@@ -109,8 +109,33 @@ public extension GameProfile {
         GameProfile(id: pokemakeID, name: "Pokemake", packageName: "dev.kevin.kanto2026", sendKeysToGame: true)
     }
 
+    /// Dragon Ball Legends (portrait) : positions relevées sur un S24 (886×1920) en combat.
+    /// Cartes 1-4, glissements gauche/droite pour l'esquive, Espace pour attaquer ;
+    /// la souris reste un doigt pour tout le reste.
+    static let dragonBallLegendsID = UUID(uuidString: "D8B1E000-0000-4000-8000-0000000DB1E0")!
+    static var dragonBallLegends: GameProfile {
+        func at(_ x: Double, _ y: Double) -> NormalizedPoint { NormalizedPoint(x: x, y: y) }
+        let field = at(0.5, 0.42) // zone libre du combat, entre la barre de vie et les cartes
+        return GameProfile(
+            id: dragonBallLegendsID, name: "Dragon Ball Legends", packageName: "com.bandainamcoent.dblegends_ww",
+            controls: [
+                GameControl(kind: .tap(key: KeyID("Digit1"), at: at(0.378, 0.735)), label: "Carte 1"),
+                GameControl(kind: .tap(key: KeyID("Digit2"), at: at(0.542, 0.722)), label: "Carte 2"),
+                GameControl(kind: .tap(key: KeyID("Digit3"), at: at(0.711, 0.707)), label: "Carte 3"),
+                GameControl(kind: .tap(key: KeyID("Digit4"), at: at(0.880, 0.692)), label: "Carte 4"),
+                GameControl(kind: .tap(key: .space, at: field), label: "Attaque"),
+                GameControl(kind: .swipe(key: KeyID("KeyA"), from: at(0.38, 0.42), to: at(0.10, 0.42), durationMs: 90), label: "Esquive ←"),
+                GameControl(kind: .swipe(key: KeyID("KeyD"), from: at(0.62, 0.42), to: at(0.90, 0.42), durationMs: 90), label: "Esquive →"),
+                GameControl(kind: .tap(key: KeyID("KeyE"), at: at(0.291, 0.665)), label: "Main Ability"),
+                GameControl(kind: .tap(key: KeyID("KeyR"), at: at(0.406, 0.620)), label: "Z / Ultra"),
+                GameControl(kind: .tap(key: KeyID("KeyF"), at: at(0.91, 0.57)), label: "Rising Rush"),
+                GameControl(kind: .tap(key: KeyID("Tab"), at: at(0.135, 0.79)), label: "Échange"),
+                GameControl(kind: .tap(key: .escape, at: at(0.045, 0.152)), label: "Pause"),
+            ])
+    }
+
     /// Profils ajoutés une seule fois à toute bibliothèque, même existante (supprimables ensuite).
-    static var seeded: [GameProfile] { [pokemake] }
+    static var seeded: [GameProfile] { [dragonBallLegends, pokemake] }
 
     /// Profils fournis pour démarrer vite (positions typiques en paysage, modifiables dans l'éditeur).
     static var starters: [GameProfile] {
