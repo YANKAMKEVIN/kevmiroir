@@ -1,4 +1,4 @@
-/// Codes de touches Android (`KeyEvent.KEYCODE_*`) utilisés par KevMiroir.
+/// Codes de touches Android (`KeyEvent.KEYCODE_*`) utilisés par KevPlay.
 public struct AndroidKeycode: RawRepresentable, Hashable, Sendable {
     public let rawValue: UInt32
     public init(rawValue: UInt32) { self.rawValue = rawValue }

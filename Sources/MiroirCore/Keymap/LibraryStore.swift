@@ -1,6 +1,6 @@
 import Foundation
 
-/// Tout ce que KevMiroir sauvegarde : réglages + profils de jeu. Versionné.
+/// Tout ce que KevPlay sauvegarde : réglages + profils de jeu. Versionné.
 public struct Library: Equatable, Codable, Sendable {
     public static let currentVersion = 1
     public static let formatTag = "kevmiroir.library"
@@ -68,10 +68,37 @@ public struct LibraryStore: Sendable {
 
     public init(url: URL) { self.url = url }
 
+    /// Dossier de l'application (renommée KevMiroir → KevPlay) ; reprend l'ancienne sauvegarde au besoin.
     public static func defaultURL() -> URL {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? URL(fileURLWithPath: NSTemporaryDirectory())
-        return base.appendingPathComponent("KevMiroir", isDirectory: true).appendingPathComponent("library.json")
+        return url(in: base)
+    }
+
+    static let folderName = "KevPlay"
+    static let legacyFolderNames = ["KevMiroir"]
+
+    /// Chemin de la bibliothèque dans `base`. Si elle n'existe pas encore mais qu'une sauvegarde de
+    /// l'ancien nom existe, celle-ci est COPIÉE (jamais déplacée) avec sa copie `.bak` : rien n'est perdu.
+    public static func url(in base: URL) -> URL {
+        let fm = FileManager.default
+        let folder = base.appendingPathComponent(folderName, isDirectory: true)
+        let target = folder.appendingPathComponent("library.json")
+        guard !fm.fileExists(atPath: target.path) else { return target }
+        for legacy in legacyFolderNames {
+            let old = base.appendingPathComponent(legacy, isDirectory: true).appendingPathComponent("library.json")
+            guard fm.fileExists(atPath: old.path) else { continue }
+            do {
+                try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+                try fm.copyItem(at: old, to: target)
+                let oldBak = old.appendingPathExtension("bak")
+                if fm.fileExists(atPath: oldBak.path) { try? fm.copyItem(at: oldBak, to: target.appendingPathExtension("bak")) }
+            } catch {
+                return old // copie impossible : on continue d'utiliser l'ancienne sauvegarde
+            }
+            break
+        }
+        return target
     }
 
     public func load() throws -> (Library, LoadOutcome) {

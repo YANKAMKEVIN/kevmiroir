@@ -1,7 +1,7 @@
 /// Construit la commande `adb shell` qui démarre scrcpy-server sur le téléphone.
 public struct ServerCommand: Equatable, Sendable {
     public static let serverVersion = "5.0.1"
-    public static let devicePath = "/data/local/tmp/kevmiroir-server.jar"
+    public static let devicePath = "/data/local/tmp/kevplay-server.jar"
 
     /// Identifiant de session (31 bits) : nom de socket unique `scrcpy_xxxxxxxx`.
     public var scid: UInt32

@@ -32,10 +32,10 @@ jobs:
       - run: swift build --build-tests
       - run: swift test --parallel
       - run: scripts/package-app.sh
-      - run: test -x dist/KevMiroir.app/Contents/MacOS/KevMiroir
-      - run: test -f dist/KevMiroir.app/Contents/Resources/KevMiroir_MiroirMac.bundle/kevmiroir-server.jar || find dist -name 'kevmiroir-server.jar' | grep -q .
-      - run: cd dist && ditto -c -k --keepParent KevMiroir.app KevMiroir.zip
+      - run: test -x dist/KevPlay.app/Contents/MacOS/KevPlay
+      - run: test -f dist/KevPlay.app/Contents/Resources/KevPlay_MiroirMac.bundle/kevplay-server.jar || find dist -name 'kevplay-server.jar' | grep -q .
+      - run: cd dist && ditto -c -k --keepParent KevPlay.app KevPlay.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: KevMiroir-app
-          path: dist/KevMiroir.zip
+          name: KevPlay-app
+          path: dist/KevPlay.zip

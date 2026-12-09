@@ -5,7 +5,7 @@ final class LibraryStoreTests: XCTestCase {
     var dir: URL!
 
     override func setUpWithError() throws {
-        dir = FileManager.default.temporaryDirectory.appendingPathComponent("kevmiroir-tests-\(UUID().uuidString)")
+        dir = FileManager.default.temporaryDirectory.appendingPathComponent("kevplay-tests-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
     }
     override func tearDownWithError() throws { try? FileManager.default.removeItem(at: dir) }
@@ -116,6 +116,44 @@ final class LibraryStoreTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(GameProfile.self, from: JSONEncoder().encode(p)), p)
     }
 
+    // MARK: Renommage KevMiroir → KevPlay
+
+    private func makeBase() throws -> URL {
+        let base = dir.appendingPathComponent("support-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        return base
+    }
+
+    func testFreshInstallUsesKevPlayFolder() throws {
+        let base = try makeBase()
+        let url = LibraryStore.url(in: base)
+        XCTAssertEqual(url.deletingLastPathComponent().lastPathComponent, "KevPlay")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+    }
+
+    func testOldKevMiroirLibraryIsCopiedOnce() throws {
+        let base = try makeBase()
+        let oldDir = base.appendingPathComponent("KevMiroir", isDirectory: true)
+        try FileManager.default.createDirectory(at: oldDir, withIntermediateDirectories: true)
+        var lib = Library()
+        lib.profiles = [GameProfile(name: "Mon profil")]
+        try LibraryStore(url: oldDir.appendingPathComponent("library.json")).save(lib)
+        try LibraryStore(url: oldDir.appendingPathComponent("library.json")).save(lib) // crée le .bak
+
+        let url = LibraryStore.url(in: base)
+        XCTAssertEqual(url.deletingLastPathComponent().lastPathComponent, "KevPlay")
+        XCTAssertEqual(try LibraryStore(url: url).load().0.profiles.map(\.name), ["Mon profil"])
+        XCTAssertTrue(FileManager.default.fileExists(atPath: url.appendingPathExtension("bak").path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: oldDir.appendingPathComponent("library.json").path),
+                      "l'ancienne sauvegarde est gardée")
+
+        // Une fois copiée, la nouvelle sauvegarde n'est plus écrasée par l'ancienne.
+        var newer = lib
+        newer.profiles = [GameProfile(name: "Modifié dans KevPlay")]
+        try LibraryStore(url: url).save(newer)
+        XCTAssertEqual(try LibraryStore(url: LibraryStore.url(in: base)).load().0.profiles.map(\.name), ["Modifié dans KevPlay"])
+    }
+
     func testDragonBallLegendsProfile() throws {
         let p = GameProfile.dragonBallLegends
         XCTAssertTrue(p.isPlayable)
@@ -184,7 +222,7 @@ final class ServerCommandTests: XCTestCase {
     func testBalancedCommand() {
         let cmd = ServerCommand(scid: 0x1A2B, settings: QualityPreset.balanced.settings)
         let args = cmd.shellArguments
-        XCTAssertEqual(Array(args.prefix(5)), ["CLASSPATH=/data/local/tmp/kevmiroir-server.jar", "app_process", "/",
+        XCTAssertEqual(Array(args.prefix(5)), ["CLASSPATH=/data/local/tmp/kevplay-server.jar", "app_process", "/",
                                                "com.genymobile.scrcpy.Server", "5.0.1"])
         XCTAssertTrue(args.contains("scid=00001a2b"))
         XCTAssertTrue(args.contains("tunnel_forward=true"))
