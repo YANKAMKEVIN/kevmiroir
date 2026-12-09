@@ -32,12 +32,12 @@ struct HomeView: View {
         .onReceive(model.$devices) { devices in autoplayIfRequested(devices: devices) }
     }
 
-    /// `KEVMIROIR_AUTOPLAY=<série>` : lance directement la partie (tests de bout en bout, raccourcis).
+    /// `KEVPLAY_AUTOPLAY=<série>` (ou l'ancien `KEVMIROIR_AUTOPLAY`) : lance directement la partie.
     /// `devices` vient de l'éditeur `@Published`, émis *avant* l'affectation : `model.devices` est encore
     /// l'ancienne liste à ce moment-là, d'où le paramètre. La partie est lancée au tour suivant de la boucle
     /// principale, quand le modèle est à jour.
     private func autoplayIfRequested(devices: [ADBDevice]) {
-        guard let serial = ProcessInfo.processInfo.environment["KEVMIROIR_AUTOPLAY"], model.session == nil,
+        guard let serial = (ProcessInfo.processInfo.environment["KEVPLAY_AUTOPLAY"] ?? ProcessInfo.processInfo.environment["KEVMIROIR_AUTOPLAY"]), model.session == nil,
               devices.contains(where: { $0.serial == serial && $0.isReady }) else { return }
         DispatchQueue.main.async {
             guard model.session == nil else { return }
@@ -50,7 +50,7 @@ struct HomeView: View {
         HStack(alignment: .center, spacing: 16) {
             LogoMark(size: 54)
             VStack(alignment: .leading, spacing: 4) {
-                Text("KevMiroir").font(Theme.title(32))
+                Text("KevPlay").font(Theme.title(32))
                 Text("Tes jeux Android, sur le grand écran du Mac.").font(Theme.body(14)).foregroundStyle(Theme.textSecondary)
             }
             Spacer()

@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# Construit KevMiroir.app (release, signature ad hoc) dans dist/.
+# Construit KevPlay.app (release, signature ad hoc) dans dist/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 VERSION="${VERSION:-0.1.0}"
 BUILD="${BUILD:-$(git rev-list --count HEAD 2>/dev/null || echo 1)}"
-APP="dist/KevMiroir.app"
+APP="dist/KevPlay.app"
 
-swift build -c release --product KevMiroir
+swift build -c release --product KevPlay
 BIN_DIR="$(swift build -c release --show-bin-path)"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN_DIR/KevMiroir" "$APP/Contents/MacOS/KevMiroir"
+cp "$BIN_DIR/KevPlay" "$APP/Contents/MacOS/KevPlay"
 for bundle in "$BIN_DIR"/*.bundle; do cp -R "$bundle" "$APP/Contents/Resources/"; done
 ICONSET="$(mktemp -d)/AppIcon.iconset"
 mkdir -p "$ICONSET"
@@ -27,10 +27,10 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-  <key>CFBundleName</key><string>KevMiroir</string>
-  <key>CFBundleDisplayName</key><string>KevMiroir</string>
-  <key>CFBundleIdentifier</key><string>com.yankamkevin.kevmiroir</string>
-  <key>CFBundleExecutable</key><string>KevMiroir</string>
+  <key>CFBundleName</key><string>KevPlay</string>
+  <key>CFBundleDisplayName</key><string>KevPlay</string>
+  <key>CFBundleIdentifier</key><string>com.yankamkevin.kevplay</string>
+  <key>CFBundleExecutable</key><string>KevPlay</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>${VERSION}</string>
   <key>CFBundleVersion</key><string>${BUILD}</string>

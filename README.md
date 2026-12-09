@@ -1,4 +1,4 @@
-# KevMiroir
+# KevPlay
 
 **Tes jeux Android, sur le grand écran du Mac.** Branche ton téléphone, clique sur *Jouer* : l'écran s'affiche en
 basse latence, le son passe sur le Mac, et tu joues au clavier et à la souris grâce à des profils de touches que tu
@@ -23,18 +23,18 @@ places toi‑même sur l'image du jeu.
 | --- | --- | --- |
 | `MiroirCore` | Protocole (messages de contrôle, démultiplexeur de flux), NAL H.264/H.265, géométrie, moteur de mapping, profils + sauvegarde | Swift pur : macOS **et Linux** |
 | `MiroirMac` | `adb`, sockets TCP, rendu vidéo VideoToolbox, audio AVAudioEngine, orchestration de session | macOS |
-| `KevMiroir` | App SwiftUI/AppKit : accueil, fenêtre de jeu, superposition et éditeur de touches | macOS |
+| `KevPlay` | App SwiftUI/AppKit : accueil, fenêtre de jeu, superposition et éditeur de touches | macOS |
 
-Côté téléphone, KevMiroir embarque le module de capture open source
+Côté téléphone, KevPlay embarque le module de capture open source
 [scrcpy-server](https://github.com/Genymobile/scrcpy) **v5.0.1** (Apache 2.0, empreinte SHA‑256 vérifiée par un test).
-Tout le logiciel côté Mac est propre à KevMiroir.
+Tout le logiciel côté Mac est propre à KevPlay.
 
 ## Développer
 
 ```bash
 swift test                    # tous les tests (le cœur passe aussi sous Linux)
-swift run KevMiroir           # lancer l'app en debug
-scripts/package-app.sh        # construire dist/KevMiroir.app (release, signée ad hoc)
+swift run KevPlay           # lancer l'app en debug
+scripts/package-app.sh        # construire dist/KevPlay.app (release, signée ad hoc)
 ```
 
 Prérequis : macOS 13+, Xcode 16+ et `adb` (`brew install --cask android-platform-tools`).
@@ -47,5 +47,5 @@ Prérequis : macOS 13+, Xcode 16+ et `adb` (`brew install --cask android-platfor
 
 ## Licences
 
-Code KevMiroir © Kevin Yankam. `scrcpy-server` © Genymobile / Romain Vimont, licence Apache 2.0
+Code KevPlay © Kevin Yankam. `scrcpy-server` © Genymobile / Romain Vimont, licence Apache 2.0
 (voir `Sources/MiroirMac/Resources/SCRCPY-LICENSE.txt`).

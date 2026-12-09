@@ -32,7 +32,7 @@ final class AppModel: ObservableObject {
             default: break
             }
         } catch LibraryStore.StoreError.newerVersion {
-            storeNotice = "Cette sauvegarde vient d'une version plus récente de KevMiroir : elle n'a pas été modifiée."
+            storeNotice = "Cette sauvegarde vient d'une version plus récente de KevPlay : elle n'a pas été modifiée."
         } catch {
             storeNotice = "Sauvegarde illisible : \(error.localizedDescription)"
         }

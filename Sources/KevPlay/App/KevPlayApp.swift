@@ -4,12 +4,12 @@ import MiroirMac
 import SwiftUI
 
 @main
-struct KevMiroirApp: App {
+struct KevPlayApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     @StateObject private var model = AppModel()
 
     var body: some Scene {
-        Window("KevMiroir", id: "home") {
+        Window("KevPlay", id: "home") {
             HomeView()
                 .environmentObject(model)
                 .frame(minWidth: 880, minHeight: 600)

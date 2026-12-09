@@ -40,7 +40,7 @@ public final class MirrorSession: ObservableObject {
     nonisolated static let connectTimeout: TimeInterval = 30
 
     public static var bundledServerURL: URL? {
-        Bundle.module.url(forResource: "kevmiroir-server", withExtension: "jar")
+        Bundle.module.url(forResource: "kevplay-server", withExtension: "jar")
     }
 
     // MARK: - Démarrage
@@ -138,7 +138,7 @@ public final class MirrorSession: ObservableObject {
     private func startReaders(settings: StreamSettings) {
         if let video = sockets[.video] {
             let renderer = self.renderer
-            Self.readLoop(video, name: "kevmiroir.video") { [weak self] events in
+            Self.readLoop(video, name: "kevplay.video") { [weak self] events in
                 for e in events {
                     if case let .session(size, _) = e {
                         Task { @MainActor in self?.updateVideoSize(size) }
@@ -152,7 +152,7 @@ public final class MirrorSession: ObservableObject {
         if let audio = sockets[.audio] {
             let player = AudioPlayer()
             do { try player.start(); audioPlayer = player } catch { audioPlayer = nil }
-            Self.readLoop(audio, name: "kevmiroir.audio") { [weak self] events in
+            Self.readLoop(audio, name: "kevplay.audio") { [weak self] events in
                 for e in events {
                     if case .codec = e { Task { @MainActor in self?.audioActive = true } }
                     if case .disabled = e { Task { @MainActor in self?.audioActive = false } }
@@ -172,7 +172,7 @@ public final class MirrorSession: ObservableObject {
                     }
                 }
             }
-            thread.name = "kevmiroir.control"
+            thread.name = "kevplay.control"
             thread.start()
         }
     }
@@ -206,7 +206,7 @@ public final class MirrorSession: ObservableObject {
 
     public func send(_ messages: [ControlMessage]) { messages.forEach(send) }
 
-    private static let controlQueue = DispatchQueue(label: "kevmiroir.control.write", qos: .userInteractive)
+    private static let controlQueue = DispatchQueue(label: "kevplay.control.write", qos: .userInteractive)
 
     // MARK: - Fin
 
@@ -275,7 +275,7 @@ public enum SessionError: LocalizedError {
     case serverMissing, timeout, serverStopped
     public var errorDescription: String? {
         switch self {
-        case .serverMissing: return "Le module téléphone est absent de l'application (réinstalle KevMiroir)."
+        case .serverMissing: return "Le module téléphone est absent de l'application (réinstalle KevPlay)."
         case .serverStopped: return "Le module de capture s'est arrêté sur le téléphone."
         case .timeout: return "Le téléphone ne répond pas. Vérifie qu'il est déverrouillé et que le débogage USB est autorisé."
         }

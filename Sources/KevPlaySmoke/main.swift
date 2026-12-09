@@ -7,7 +7,7 @@ import MiroirMac
 /// Parcours complet automatisé : connexion → image → toucher → clavier → rotation → arrêt.
 /// Par défaut le parcours ne touche à rien sur le téléphone (lecture de l'image et du son seulement) ;
 /// --intrusive ajoute toucher, Accueil et rotation (émulateur uniquement).
-/// Usage : swift run KevMiroirSmoke --serial emulator-5554 --intrusive [--seconds 6] [--preset balanced|competition|quality] [--no-audio]
+/// Usage : swift run KevPlaySmoke --serial emulator-5554 --intrusive [--seconds 6] [--preset balanced|competition|quality] [--no-audio]
 ///         [--reaction 10 --reaction-key Escape]  (ouvre/ferme un menu et mesure le temps de réaction)
 ///         [--start-app dev.kevin.kanto2026 --app-wait 12 --keys KeyW:800,KeyD:800,KeyE:150 --out dossier]
 /// Sortie : rapport JSON sur stdout, code 0 si tout est bon.
@@ -175,7 +175,7 @@ func run() async -> Report {
 @MainActor
 func screencap(_ adb: ADBClient, _ serial: String, _ name: String, _ report: inout Report) async throws {
     let dir = argument("--out") ?? NSTemporaryDirectory()
-    let remote = "/data/local/tmp/kevmiroir-\(name).png"
+    let remote = "/data/local/tmp/kevplay-\(name).png"
     try await adb.run(["shell", "screencap", "-p", remote], serial: serial)
     let local = (dir as NSString).appendingPathComponent("\(name).png")
     try await adb.run(["pull", remote, local], serial: serial)

@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Direction artistique KevMiroir : nuit profonde, verre dépoli, accent « néon corail → violet ».
+/// Direction artistique KevPlay : nuit profonde, verre dépoli, accent « néon corail → violet ».
 enum Theme {
     static let background = Color(red: 0.035, green: 0.039, blue: 0.067)
     static let surface = Color(red: 0.075, green: 0.082, blue: 0.125)

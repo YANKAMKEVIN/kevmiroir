@@ -10,20 +10,20 @@ var targets: [Target] = [
 ]
 
 #if os(macOS)
-products.append(.executable(name: "KevMiroir", targets: ["KevMiroir"]))
-products.append(.executable(name: "KevMiroirSmoke", targets: ["KevMiroirSmoke"]))
+products.append(.executable(name: "KevPlay", targets: ["KevPlay"]))
+products.append(.executable(name: "KevPlaySmoke", targets: ["KevPlaySmoke"]))
 targets += [
     .target(name: "MiroirMac", dependencies: ["MiroirCore"],
-            resources: [.copy("Resources/kevmiroir-server.jar"), .copy("Resources/SCRCPY-LICENSE.txt")]),
-    .executableTarget(name: "KevMiroir", dependencies: ["MiroirCore", "MiroirMac"]),
+            resources: [.copy("Resources/kevplay-server.jar"), .copy("Resources/SCRCPY-LICENSE.txt")]),
+    .executableTarget(name: "KevPlay", dependencies: ["MiroirCore", "MiroirMac"]),
     // Parcours complet automatisé sur un vrai téléphone ou un émulateur (sans interface).
-    .executableTarget(name: "KevMiroirSmoke", dependencies: ["MiroirCore", "MiroirMac"]),
+    .executableTarget(name: "KevPlaySmoke", dependencies: ["MiroirCore", "MiroirMac"]),
     .testTarget(name: "MiroirMacTests", dependencies: ["MiroirMac", "MiroirCore"]),
 ]
 #endif
 
 let package = Package(
-    name: "KevMiroir",
+    name: "KevPlay",
     defaultLocalization: "fr",
     platforms: [.macOS(.v13)],
     products: products,
