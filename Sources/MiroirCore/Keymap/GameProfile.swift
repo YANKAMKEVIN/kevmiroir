@@ -134,8 +134,32 @@ public extension GameProfile {
             ])
     }
 
+    /// Solo Leveling: Arise (paysage) : positions relevées sur un S24 (2340×1080) en combat de boss.
+    /// ZQSD (WASD physiques) pour le joystick, Espace attaque (maintenir pour enchaîner), Maj esquive,
+    /// 1-4 compétences ; la souris reste un doigt (glisser à droite pour la caméra).
+    static let soloLevelingAriseID = UUID(uuidString: "5011E7E1-0000-4000-8000-0000005011E7")!
+    static var soloLevelingArise: GameProfile {
+        func at(_ x: Double, _ y: Double) -> NormalizedPoint { NormalizedPoint(x: x, y: y) }
+        return GameProfile(
+            id: soloLevelingAriseID, name: "Solo Leveling: Arise", packageName: "com.netmarble.sololv",
+            controls: [
+                GameControl(kind: .joystick(up: KeyID("KeyW"), down: KeyID("KeyS"), left: KeyID("KeyA"),
+                                            right: KeyID("KeyD"), center: at(0.106, 0.722), radius: 0.06),
+                            label: "Déplacement"),
+                GameControl(kind: .tap(key: .space, at: at(0.893, 0.798)), label: "Attaque"),
+                GameControl(kind: .tap(key: .shiftLeft, at: at(0.796, 0.798)), label: "Esquive"),
+                GameControl(kind: .tap(key: KeyID("Digit1"), at: at(0.717, 0.632)), label: "Compétence 1"),
+                GameControl(kind: .tap(key: KeyID("Digit2"), at: at(0.781, 0.632)), label: "Compétence 2"),
+                GameControl(kind: .tap(key: KeyID("Digit3"), at: at(0.844, 0.632)), label: "Compétence 3"),
+                GameControl(kind: .tap(key: KeyID("Digit4"), at: at(0.908, 0.632)), label: "Compétence 4"),
+                GameControl(kind: .tap(key: KeyID("KeyE"), at: at(0.718, 0.803)), label: "Arme / Ultime"),
+                GameControl(kind: .tap(key: KeyID("Tab"), at: at(0.811, 0.514)), label: "Cible"),
+                GameControl(kind: .tap(key: .escape, at: at(0.978, 0.054)), label: "Pause"),
+            ])
+    }
+
     /// Profils ajoutés une seule fois à toute bibliothèque, même existante (supprimables ensuite).
-    static var seeded: [GameProfile] { [dragonBallLegends, pokemake] }
+    static var seeded: [GameProfile] { [soloLevelingArise, dragonBallLegends, pokemake] }
 
     /// Profils fournis pour démarrer vite (positions typiques en paysage, modifiables dans l'éditeur).
     static var starters: [GameProfile] {
